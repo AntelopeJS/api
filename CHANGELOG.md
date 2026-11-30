@@ -1,5 +1,31 @@
 # Changelog
 
+## v1.7.11
+
+[compare changes](https://github.com/AntelopeJS/api/compare/v1.7.10...v1.7.11)
+
+### 🩹 Fixes
+
+- **deps:** Peer @antelopejs/core ~1.25.0 and declare mocha ([#192](https://github.com/AntelopeJS/api/pull/192))
+
+### 📦 Build
+
+- **ci:** Sync tooling-configs 0.10.12 ([#184](https://github.com/AntelopeJS/api/pull/184))
+- **deps:** Sync tooling-configs 0.10.14 ([#187](https://github.com/AntelopeJS/api/pull/187))
+- **deps:** Sync tooling-configs 0.10.15 ([#188](https://github.com/AntelopeJS/api/pull/188))
+
+### 🏡 Chore
+
+- **deps:** Declare one @types/node major across the workspace ([#183](https://github.com/AntelopeJS/api/pull/183))
+- **deps:** Update dependency @antelopejs/core to v1.24.9 ([#185](https://github.com/AntelopeJS/api/pull/185))
+- **deps:** Update dependency @antelopejs/core to v1.24.12 ([#189](https://github.com/AntelopeJS/api/pull/189))
+- **deps:** Update dependency @types/node to ^24.19.4 ([#190](https://github.com/AntelopeJS/api/pull/190))
+- **deps:** Update non-major dependencies ([#191](https://github.com/AntelopeJS/api/pull/191))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v1.7.10
 
 [compare changes](https://github.com/AntelopeJS/api/compare/v1.7.9...v1.7.10)
