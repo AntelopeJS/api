@@ -38,9 +38,9 @@ function searchWithParameter(
   value: string,
 ): boolean {
   const { parameters } = search;
-  const previousValue = parameters[name];
   const existingParameter =
     search.parameterCount > 0 && hasParameter(parameters, name);
+  const previousValue = existingParameter ? parameters[name] : "";
   parameters[name] = value;
   search.parameterCount += 1;
   findHandlers(search, depth, level);
@@ -60,9 +60,11 @@ function searchWithParameters(
 ): boolean {
   const { parameters } = search;
   const names = route.parameterNames;
-  const previousValues = names.map((name) => parameters[name]);
   const existingParameters = names.map((name) =>
     hasParameter(parameters, name),
+  );
+  const previousValues = names.map((name, index) =>
+    existingParameters[index] ? parameters[name] : "",
   );
   for (let index = 0; index < names.length; ++index) {
     parameters[names[index]] = match[index + 1];

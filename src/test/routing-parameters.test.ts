@@ -280,6 +280,35 @@ function prototypeKeyCases(): void {
     assert.equal((await request("/compiled/__proto__")).body, "proto");
   });
 
+  it("keeps parameters named like Object.prototype keys out of a backtracked match", async () => {
+    register(
+      "prototype-param-dead",
+      {
+        mode: "handler",
+        method: "get",
+        location: "/compiled/inherited/:toString/missing",
+      },
+      () => "dead",
+    );
+    register(
+      "prototype-param-live",
+      {
+        mode: "handler",
+        method: "get",
+        location: "/compiled/inherited/:constructor/:valueOf",
+      },
+      ({ routeParameters }) => JSON.stringify(Object.entries(routeParameters)),
+    );
+
+    assert.deepEqual(
+      JSON.parse((await request("/compiled/inherited/a/b")).body),
+      [
+        ["constructor", "a"],
+        ["valueOf", "b"],
+      ],
+    );
+  });
+
   it("answers 404 for an unregistered Object.prototype key segment", async () => {
     register(
       "prototype-sibling",
