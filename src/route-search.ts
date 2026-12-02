@@ -1,7 +1,12 @@
 import type { DynamicRoute, HandlerResult, RouteLevel } from "./route-level";
 
-function hasParameter(parameters: Record<string, string>, name: string) {
-  return Object.getOwnPropertyDescriptor(parameters, name) !== undefined;
+function ownParameter(
+  parameters: Record<string, string>,
+  name: string,
+): string | undefined {
+  return Object.prototype.hasOwnProperty.call(parameters, name)
+    ? parameters[name]
+    : undefined;
 }
 
 export interface HandlerSearch {
@@ -20,10 +25,9 @@ export function isSettled(search: HandlerSearch): boolean {
 function restoreParameter(
   parameters: Record<string, string>,
   name: string,
-  existingParameter: boolean,
-  previousValue: string,
+  previousValue: string | undefined,
 ): void {
-  if (existingParameter) {
+  if (previousValue !== undefined) {
     parameters[name] = previousValue;
   } else {
     delete parameters[name];
@@ -38,9 +42,8 @@ function searchWithParameter(
   value: string,
 ): boolean {
   const { parameters } = search;
-  const existingParameter =
-    search.parameterCount > 0 && hasParameter(parameters, name);
-  const previousValue = existingParameter ? parameters[name] : "";
+  const previousValue =
+    search.parameterCount > 0 ? ownParameter(parameters, name) : undefined;
   parameters[name] = value;
   search.parameterCount += 1;
   findHandlers(search, depth, level);
@@ -48,7 +51,7 @@ function searchWithParameter(
     return true;
   }
   search.parameterCount -= 1;
-  restoreParameter(parameters, name, existingParameter, previousValue);
+  restoreParameter(parameters, name, previousValue);
   return false;
 }
 
@@ -60,12 +63,7 @@ function searchWithParameters(
 ): boolean {
   const { parameters } = search;
   const names = route.parameterNames;
-  const existingParameters = names.map((name) =>
-    hasParameter(parameters, name),
-  );
-  const previousValues = names.map((name, index) =>
-    existingParameters[index] ? parameters[name] : "",
-  );
+  const previousValues = names.map((name) => ownParameter(parameters, name));
   for (let index = 0; index < names.length; ++index) {
     parameters[names[index]] = match[index + 1];
   }
@@ -76,12 +74,7 @@ function searchWithParameters(
   }
   search.parameterCount -= names.length;
   for (let index = 0; index < names.length; ++index) {
-    restoreParameter(
-      parameters,
-      names[index],
-      existingParameters[index],
-      previousValues[index],
-    );
+    restoreParameter(parameters, names[index], previousValues[index]);
   }
   return false;
 }
