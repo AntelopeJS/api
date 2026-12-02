@@ -1,5 +1,22 @@
 # Changelog
 
+## v1.7.12
+
+[compare changes](https://github.com/AntelopeJS/api/compare/v1.7.11...v1.7.12)
+
+### 🩹 Fixes
+
+- **route-search:** Read parameters only from own keys ([#194](https://github.com/AntelopeJS/api/pull/194))
+- **lint:** Satisfy antelopejs(no-inherited-key-lookup) ([#196](https://github.com/AntelopeJS/api/pull/196))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/core to v1.25.2 ([#195](https://github.com/AntelopeJS/api/pull/195))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v1.7.11
 
 [compare changes](https://github.com/AntelopeJS/api/compare/v1.7.10...v1.7.11)
