@@ -8,6 +8,7 @@ import {
   type ParameterModifier,
   type RequestContext,
   type RouteHandler,
+  runWithRequestPrincipal,
 } from "@antelopejs/interface-api";
 
 import { getConfig, listenServers, setCorsConfig } from "../../index";
@@ -277,22 +278,35 @@ interface RouteInfo {
   callbackName: string;
 }
 
+/** Calls the route's method under the request principal, when the request has one. */
+function callRoute(
+  plan: HandlerPlan,
+  controllerInstance: ControllerInstance,
+  context: RequestContextDev,
+  args: ComputedValue[],
+): RouteResult {
+  const call = () => plan.callback.apply(controllerInstance, args);
+  return context.principal
+    ? runWithRequestPrincipal(context.principal, call)
+    : call();
+}
+
 function invokeCallback(
   plan: HandlerPlan,
   controllerInstance: ControllerInstance,
   context: RequestContextDev,
 ): Awaitable<RouteResult> {
   if (plan.parameters.length === 0) {
-    return plan.callback.call(controllerInstance);
+    return callRoute(plan, controllerInstance, context, []);
   }
   if (plan.parameters.length === 1) {
     const parameter = plan.parameters[0](context, controllerInstance);
     if (isPromiseLike(parameter)) {
       return Promise.resolve(parameter).then((resolved) =>
-        plan.callback.call(controllerInstance, resolved),
+        callRoute(plan, controllerInstance, context, [resolved]),
       );
     }
-    return plan.callback.call(controllerInstance, parameter);
+    return callRoute(plan, controllerInstance, context, [parameter]);
   }
 
   const parameters: Awaitable<ComputedValue>[] = [];
@@ -306,10 +320,10 @@ function invokeCallback(
   }
   if (parameters.some(isPromiseLike)) {
     return Promise.all(parameters).then((resolved) =>
-      plan.callback.apply(controllerInstance, resolved),
+      callRoute(plan, controllerInstance, context, resolved),
     );
   }
-  return plan.callback.apply(controllerInstance, parameters);
+  return callRoute(plan, controllerInstance, context, parameters);
 }
 
 function invokeHandler(
