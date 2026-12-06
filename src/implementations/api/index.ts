@@ -285,10 +285,13 @@ function callRoute(
   context: RequestContextDev,
   args: ComputedValue[],
 ): RouteResult {
-  const call = () => plan.callback.apply(controllerInstance, args);
-  return context.principal
-    ? runWithRequestPrincipal(context.principal, call)
-    : call();
+  const { principal } = context;
+  if (!principal) {
+    return plan.callback.apply(controllerInstance, args);
+  }
+  return runWithRequestPrincipal(principal, () =>
+    plan.callback.apply(controllerInstance, args),
+  );
 }
 
 function invokeCallback(
