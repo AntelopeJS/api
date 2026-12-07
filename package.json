@@ -49,7 +49,7 @@
     "suppressions:update": "antelopejs-suppressions --update"
   },
   "dependencies": {
-    "@antelopejs/interface-api": ">=0.3.5 <0.4.0",
+    "@antelopejs/interface-api": "0.3.6-next.144.gd69ab66",
     "@antelopejs/interface-api-util": ">=0.3.0 <0.4.0",
     "@antelopejs/interface-core": ">=0.5.1 <0.6.0",
     "reflect-metadata": "^0.2.2",
