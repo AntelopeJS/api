@@ -9,11 +9,11 @@ importers:
   .:
     dependencies:
       '@antelopejs/interface-api':
-        specifier: 0.3.6-next.144.gd69ab66
-        version: 0.3.6-next.144.gd69ab66(@antelopejs/interface-core@0.5.4)
+        specifier: '>=0.3.6 <0.4.0'
+        version: 0.3.6(@antelopejs/interface-core@0.5.4)
       '@antelopejs/interface-api-util':
         specifier: '>=0.3.0 <0.4.0'
-        version: 0.3.2(@antelopejs/interface-api@0.3.6-next.144.gd69ab66(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)
+        version: 0.3.2(@antelopejs/interface-api@0.3.6(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)
       '@antelopejs/interface-core':
         specifier: '>=0.5.1 <0.6.0'
         version: 0.5.4
@@ -85,11 +85,11 @@ importers:
   playground:
     dependencies:
       '@antelopejs/interface-api':
-        specifier: 0.3.6-next.144.gd69ab66
-        version: 0.3.6-next.144.gd69ab66(@antelopejs/interface-core@0.5.4)
+        specifier: '>=0.3.6 <0.4.0'
+        version: 0.3.6(@antelopejs/interface-core@0.5.4)
       '@antelopejs/interface-api-util':
         specifier: '>=0.3.0 <0.4.0'
-        version: 0.3.2(@antelopejs/interface-api@0.3.6-next.144.gd69ab66(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)
+        version: 0.3.2(@antelopejs/interface-api@0.3.6(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)
       '@antelopejs/interface-core':
         specifier: '>=0.5.1 <0.6.0'
         version: 0.5.4
@@ -122,8 +122,8 @@ packages:
       '@antelopejs/interface-api': '>=0.3.0 <1.0.0'
       '@antelopejs/interface-core': '>=0.2.4 <1.0.0'
 
-  '@antelopejs/interface-api@0.3.6-next.144.gd69ab66':
-    resolution: {integrity: sha512-g9nscSKiQIFokXBHMxMEyR2/P7mJ/HBn8YU9WDmt0wRz0Ft+bNoAPFsSyDdE3RhlyGyGd19T+MAlyCve1WTdzQ==}
+  '@antelopejs/interface-api@0.3.6':
+    resolution: {integrity: sha512-vl9aGJq7QeWrpHlr//WicyAe9DZ2c0wLoUuQlEQn9rO/odu8+UsrtWNdAJmcgv0cBwtpNgRTsHsOO7vSgIbwAQ==}
     peerDependencies:
       '@antelopejs/interface-core': ~0.5.1
 
@@ -2629,12 +2629,12 @@ snapshots:
     optionalDependencies:
       mocha: 11.8.0
 
-  '@antelopejs/interface-api-util@0.3.2(@antelopejs/interface-api@0.3.6-next.144.gd69ab66(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)':
+  '@antelopejs/interface-api-util@0.3.2(@antelopejs/interface-api@0.3.6(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)':
     dependencies:
-      '@antelopejs/interface-api': 0.3.6-next.144.gd69ab66(@antelopejs/interface-core@0.5.4)
+      '@antelopejs/interface-api': 0.3.6(@antelopejs/interface-core@0.5.4)
       '@antelopejs/interface-core': 0.5.4
 
-  '@antelopejs/interface-api@0.3.6-next.144.gd69ab66(@antelopejs/interface-core@0.5.4)':
+  '@antelopejs/interface-api@0.3.6(@antelopejs/interface-core@0.5.4)':
     dependencies:
       '@antelopejs/interface-core': 0.5.4
 

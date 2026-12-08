@@ -1,6 +1,6 @@
 {
   "name": "@antelopejs/api",
-  "version": "1.7.12",
+  "version": "1.7.13",
   "description": "HTTP and WebSocket server module for AntelopeJS, implementing the API interfaces with the Node.js http, https and ws servers",
   "keywords": [
     "antelopejs",
@@ -49,7 +49,7 @@
     "suppressions:update": "antelopejs-suppressions --update"
   },
   "dependencies": {
-    "@antelopejs/interface-api": "0.3.6-next.144.gd69ab66",
+    "@antelopejs/interface-api": ">=0.3.6 <0.4.0",
     "@antelopejs/interface-api-util": ">=0.3.0 <0.4.0",
     "@antelopejs/interface-core": ">=0.5.1 <0.6.0",
     "reflect-metadata": "^0.2.2",

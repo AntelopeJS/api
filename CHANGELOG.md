@@ -1,5 +1,27 @@
 # Changelog
 
+## v1.7.13
+
+[compare changes](https://github.com/AntelopeJS/api/compare/v1.7.12...v1.7.13)
+
+### 🚀 Enhancements
+
+- Promote work/2026-12-06-fix-the-bugs-and-gaps-found-in-the-2026-93556d1c to main ([#201](https://github.com/AntelopeJS/api/pull/201))
+
+### 🩹 Fixes
+
+- **deps:** Depend on the stable @antelopejs/interface-api
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/core to v1.25.3 ([#197](https://github.com/AntelopeJS/api/pull/197))
+- **deps:** Update antelopejs tooling configs ([#198](https://github.com/AntelopeJS/api/pull/198))
+- **deps:** Update non-major dependencies ([#200](https://github.com/AntelopeJS/api/pull/200))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v1.7.12
 
 [compare changes](https://github.com/AntelopeJS/api/compare/v1.7.11...v1.7.12)

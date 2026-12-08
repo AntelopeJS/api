@@ -30,10 +30,10 @@ The `playground` module receives the three config variables of `api` (`API_PORT`
 
 <!-- antelopejs-docs-compat:start -->
 
-| Package                          | Supported                 | Tested with               |
-| -------------------------------- | ------------------------- | ------------------------- |
-| `@antelopejs/interface-api`      | `0.3.6-next.144.gd69ab66` | `0.3.6-next.144.gd69ab66` |
-| `@antelopejs/interface-api-util` | `>=0.3.0 <0.4.0`          | `0.3.2`                   |
-| `@antelopejs/interface-core`     | `>=0.5.1 <0.6.0`          | `0.5.4`                   |
+| Package                          | Supported        | Tested with |
+| -------------------------------- | ---------------- | ----------- |
+| `@antelopejs/interface-api`      | `>=0.3.6 <0.4.0` | `0.3.6`     |
+| `@antelopejs/interface-api-util` | `>=0.3.0 <0.4.0` | `0.3.2`     |
+| `@antelopejs/interface-core`     | `>=0.5.1 <0.6.0` | `0.5.4`     |
 
 <!-- antelopejs-docs-compat:end -->
