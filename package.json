@@ -57,7 +57,7 @@
   },
   "devDependencies": {
     "@antelopejs/core": "~1.26.0",
-    "@antelopejs/tooling-configs": ">=0.10.15 <0.11.0",
+    "@antelopejs/tooling-configs": ">=0.10.15 <0.12.0",
     "@types/mocha": "^10.0.10",
     "@types/node": "^24.19.4",
     "@types/sinon": "^21.0.0",
