@@ -14,6 +14,10 @@
 - **deps:** Update dependency @antelopejs/core to v1.25.5 ([#202](https://github.com/AntelopeJS/api/pull/202))
 - **deps:** Dms, dms-frontend and api ready to release together on… ([#207](https://github.com/AntelopeJS/api/pull/207))
 
+### Upgrade notes
+
+- Modules served by api 1.8 must use `@antelopejs/interface-api` 0.4 and `@antelopejs/core` ~1.26. `@antelopejs/interface-api` 0.4 requires a location on `Prefix`, `Postfix` and `Monitor` ([interface-api#166](https://github.com/AntelopeJS/interface-api/pull/166)), so pass one to each.
+
 ### ❤️ Contributors
 
 - Antony Rizzitelli
