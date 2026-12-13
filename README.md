@@ -146,12 +146,12 @@ export function stop(): void {}
 
 <!-- antelopejs-docs-compat:start -->
 
-| Package                          | Supported                 | Tested with               |
-| -------------------------------- | ------------------------- | ------------------------- |
-| `@antelopejs/core`               | `~1.26.0`                 | `1.26.0`                  |
-| `@antelopejs/interface-api`      | `~0.4.0`                  | `0.4.0`                   |
-| `@antelopejs/interface-api-util` | `0.3.5-next.106.g7f801c4` | `0.3.5-next.106.g7f801c4` |
-| `@antelopejs/interface-core`     | `>=0.5.1 <0.6.0`          | `0.5.4`                   |
+| Package                          | Supported        | Tested with |
+| -------------------------------- | ---------------- | ----------- |
+| `@antelopejs/core`               | `~1.26.0`        | `1.26.0`    |
+| `@antelopejs/interface-api`      | `~0.4.0`         | `0.4.0`     |
+| `@antelopejs/interface-api-util` | `~0.4.0`         | `0.4.0`     |
+| `@antelopejs/interface-core`     | `>=0.5.1 <0.6.0` | `0.5.4`     |
 
 <!-- antelopejs-docs-compat:end -->
 
