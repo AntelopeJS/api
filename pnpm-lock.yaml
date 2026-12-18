@@ -15,7 +15,7 @@ importers:
         specifier: ~0.4.0
         version: 0.4.0(@antelopejs/interface-api@0.4.0(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)
       '@antelopejs/interface-core':
-        specifier: '>=0.5.1 <0.6.0'
+        specifier: ~0.5.1
         version: 0.5.4
       reflect-metadata:
         specifier: ^0.2.2
@@ -28,8 +28,8 @@ importers:
         specifier: ~1.26.0
         version: 1.26.1(mocha@11.8.0)
       '@antelopejs/tooling-configs':
-        specifier: '>=0.10.15 <0.11.0'
-        version: 0.10.15(eslint-plugin-perfectionist@5.14.0(eslint@10.10.0(jiti@2.7.0))(typescript@5.9.3))(knip@6.51.0(@clack/prompts@1.9.0))(oxfmt@0.81.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))
+        specifier: ~0.11.10
+        version: 0.11.10(eslint-plugin-perfectionist@5.14.0(eslint@10.10.0(jiti@2.7.0))(typescript@5.9.3))(knip@6.51.0(@clack/prompts@1.9.0))(oxfmt@0.81.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))
       '@types/mocha':
         specifier: ^10.0.10
         version: 10.0.10
@@ -91,7 +91,7 @@ importers:
         specifier: ~0.4.0
         version: 0.4.0(@antelopejs/interface-api@0.4.0(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)
       '@antelopejs/interface-core':
-        specifier: '>=0.5.1 <0.6.0'
+        specifier: ~0.5.1
         version: 0.5.4
     devDependencies:
       '@types/node':
@@ -130,8 +130,8 @@ packages:
   '@antelopejs/interface-core@0.5.4':
     resolution: {integrity: sha512-5IzF8eGvXugI5KNHj2q+ux3J5AE09Sagul4Sl1k2FFRlfm7WSRE1uzmjL8CT2cqJvWExqW6SGX17InOddI/t/g==}
 
-  '@antelopejs/tooling-configs@0.10.15':
-    resolution: {integrity: sha512-eOUy9JJG5kMiy5g9kT/6lmRUaNEvY83KDn/BtlIKM0V1qr1iYJEi04JhoEYeGdl3aAeG4x08CTZ9ghkVy+DQ6w==}
+  '@antelopejs/tooling-configs@0.11.10':
+    resolution: {integrity: sha512-eboAK21oIFJAFbB8cypbH2SHk6hCn2d8EtbUcQYvDD68JGxOWCGxxQI/kuWDDoQIWLfxnYA1E66EkY0t67g9gw==}
     engines: {node: '>=22.18.0'}
     hasBin: true
     peerDependencies:
@@ -139,8 +139,8 @@ packages:
       eslint-plugin-perfectionist: '>=5.0.0'
       knip: '>=6.0.0'
       mongodb-memory-server: '>=10.0.0'
-      oxfmt: ^0.66.0 || ^0.77.0 || ^0.79.0 || ^0.80.0
-      oxlint: 1.81.0 || 1.94.0 || 1.95.0
+      oxfmt: '>=0.66.0 <1.0.0'
+      oxlint: '>=1.81.0 <2.0.0'
       pixelmatch: '>=7.0.0'
       playwright-core: '>=1.56.0'
       sharp: '>=0.34.0'
@@ -951,8 +951,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@oxlint/plugins@1.95.0':
-    resolution: {integrity: sha512-wb81nObfxWVASxtMQknyL4A387XDVuSIgpL1/wlhWzGpWLAGMzEvI+xWXJ242Bk8qqAmgDwG6ejetKnLISTGGw==}
+  '@oxlint/plugins@1.97.0':
+    resolution: {integrity: sha512-8gNwgIg89/v9asupdwKOOapwDbDBDsLO9h9YYGCbg7oUe6UECENHST/4r92L5kwOOR+y853P2SI190gWru4K4g==}
     engines: {node: ^12.22.0 || ^14.17.0 || >=16.0.0}
 
   '@phun-ky/typeof@2.0.3':
@@ -2635,9 +2635,9 @@ snapshots:
     dependencies:
       reflect-metadata: 0.2.2
 
-  '@antelopejs/tooling-configs@0.10.15(eslint-plugin-perfectionist@5.14.0(eslint@10.10.0(jiti@2.7.0))(typescript@5.9.3))(knip@6.51.0(@clack/prompts@1.9.0))(oxfmt@0.81.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))':
+  '@antelopejs/tooling-configs@0.11.10(eslint-plugin-perfectionist@5.14.0(eslint@10.10.0(jiti@2.7.0))(typescript@5.9.3))(knip@6.51.0(@clack/prompts@1.9.0))(oxfmt@0.81.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))':
     dependencies:
-      '@oxlint/plugins': 1.95.0
+      '@oxlint/plugins': 1.97.0
       dts-bundle-generator: 9.5.1
       minimatch: 10.2.6
       semver: 7.8.6
@@ -3226,7 +3226,7 @@ snapshots:
   '@oxlint/binding-win32-x64-msvc@1.96.0':
     optional: true
 
-  '@oxlint/plugins@1.95.0': {}
+  '@oxlint/plugins@1.97.0': {}
 
   '@phun-ky/typeof@2.0.3': {}
 
@@ -4163,7 +4163,7 @@ snapshots:
 
   minimatch@10.2.6:
     dependencies:
-      brace-expansion: 5.1.0
+      brace-expansion: 5.1.4
 
   minimatch@11.0.13:
     dependencies:
