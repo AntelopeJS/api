@@ -151,7 +151,7 @@ export function stop(): void {}
 | `@antelopejs/core`               | `~1.26.0` | `1.26.1`    |
 | `@antelopejs/interface-api`      | `~0.4.0`  | `0.4.0`     |
 | `@antelopejs/interface-api-util` | `~0.4.0`  | `0.4.0`     |
-| `@antelopejs/interface-core`     | `~0.5.1`  | `0.5.4`     |
+| `@antelopejs/interface-core`     | `~0.5.1`  | `0.5.5`     |
 
 <!-- antelopejs-docs-compat:end -->
 
