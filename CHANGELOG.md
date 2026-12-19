@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.8.1
+
+[compare changes](https://github.com/AntelopeJS/api/compare/v1.8.0...v1.8.1)
+
+### 🏡 Chore
+
+- **changelog:** Dms, dms-frontend and api ready to release together… ([#211](https://github.com/AntelopeJS/api/pull/211))
+- **deps:** Update dependency @types/node to ^24.19.5 ([#213](https://github.com/AntelopeJS/api/pull/213))
+- **deps:** Update dependency @antelopejs/core to v1.26.1 ([#212](https://github.com/AntelopeJS/api/pull/212))
+- **deps:** Update @antelopejs/tooling-configs to ~0.11.10 ([#215](https://github.com/AntelopeJS/api/pull/215))
+- **deps:** Update dependency @antelopejs/interface-core to v0.5.5 ([#214](https://github.com/AntelopeJS/api/pull/214))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v1.8.0
 
 [compare changes](https://github.com/AntelopeJS/api/compare/v1.7.13...v1.8.0)
