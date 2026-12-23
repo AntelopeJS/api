@@ -1,7 +1,9 @@
+import sinon from "sinon";
 import assert from "node:assert";
 import * as http from "node:http";
 import { gunzipSync } from "node:zlib";
 import { HTTPResult } from "@antelopejs/interface-api";
+import { Logging } from "@antelopejs/interface-core/logging";
 
 import {
   type RouteCallback,
@@ -328,6 +330,20 @@ function untouchedCases(): void {
 
     assert.equal(answer.body.toString(), JSON_BODY);
     assert.equal(answer.headers["content-encoding"], undefined);
+  });
+
+  it("leaves a 500 as it is, with its body in the error log", async () => {
+    const logError = sinon.stub(Logging, "Error");
+    serve(() => jsonResult(500));
+
+    try {
+      const answer = await request(GZIP);
+      assert.equal(answer.headers["content-encoding"], undefined);
+      assert.equal(answer.body.toString(), JSON_BODY);
+      assert.match(String(logError.firstCall.args[0]), /^HTTP 500 .*key\.0/);
+    } finally {
+      logError.restore();
+    }
   });
 
   it("leaves a 206 as it is, whose Content-Range counts plain bytes", async () => {
