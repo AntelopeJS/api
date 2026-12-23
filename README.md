@@ -162,7 +162,7 @@ export function stop(): void {}
 
 | Package                          | Supported | Tested with |
 | -------------------------------- | --------- | ----------- |
-| `@antelopejs/core`               | `~1.26.0` | `1.26.1`    |
+| `@antelopejs/core`               | `~1.26.0` | `1.26.2`    |
 | `@antelopejs/interface-api`      | `~0.4.0`  | `0.4.0`     |
 | `@antelopejs/interface-api-util` | `~0.4.0`  | `0.4.0`     |
 | `@antelopejs/interface-core`     | `~0.5.1`  | `0.5.5`     |
@@ -205,3 +205,10 @@ This package belongs to [AntelopeJS](https://github.com/AntelopeJS/antelopejs), 
 ## License
 
 [Apache-2.0](LICENSE)
+
+## Requirements
+
+<!-- antelopejs-docs-node:start -->
+
+This package requires Node.js `>=24`.
+<!-- antelopejs-docs-node:end -->

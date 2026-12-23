@@ -58,7 +58,7 @@
   },
   "devDependencies": {
     "@antelopejs/core": "~1.26.0",
-    "@antelopejs/tooling-configs": "~0.11.10",
+    "@antelopejs/tooling-configs": "~0.12.0",
     "@types/mocha": "^10.0.10",
     "@types/node": "^24.19.5",
     "@types/sinon": "^21.0.0",
@@ -68,8 +68,8 @@
     "knip": "^6.34.0",
     "lefthook": "^2.2.2",
     "mocha": "^11.7.0",
-    "oxfmt": "^0.81.0",
-    "oxlint": "1.96.0",
+    "oxfmt": "^0.84.0",
+    "oxlint": "1.99.0",
     "oxlint-tsgolint": "^7.0.2001",
     "release-it": "^19.2.4",
     "release-it-changelogen": "^0.1.0",
@@ -84,6 +84,9 @@
     "@antelopejs/core": {
       "optional": true
     }
+  },
+  "engines": {
+    "node": ">=24"
   },
   "packageManager": "pnpm@10.34.10",
   "antelopeJs": {
