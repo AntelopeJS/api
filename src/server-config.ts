@@ -27,6 +27,11 @@ export interface Config {
   strictPort?: boolean;
   publicBaseUrl?: string;
   /**
+   * Whether JSON and script bodies over 1 KB are sent with gzip to the
+   * clients that accept it. Defaults to `true`.
+   */
+  compression?: boolean;
+  /**
    * How long, in milliseconds, `stop` and `drain` let served connections
    * finish before they destroy them. In-flight requests complete within
    * it; event streams, websockets and other connections still open when

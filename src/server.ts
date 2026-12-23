@@ -5,7 +5,9 @@ import { type IncomingMessage, ServerResponse } from "node:http";
 import { HTTPResult, IsHTTPResult } from "@antelopejs/interface-api";
 
 import { gateResponse } from "./startup-gate";
+import { getConfig } from "./module-config";
 import { applyCors } from "./middlewares/cors";
+import { negotiateGzip, sendGzip } from "./compression";
 import { type Awaitable, continueWith, pendingOf } from "./thenable";
 import type {
   RequestContext,
@@ -36,6 +38,17 @@ function handleResult(
   } else {
     response.sendResponse(res);
   }
+}
+
+function sendNegotiated(
+  isHeadRequest: boolean,
+  response: HTTPResult,
+  res: ServerResponse,
+): Awaitable<void> {
+  if (getConfig().compression !== false && negotiateGzip(response, res)) {
+    return sendGzip(isHeadRequest, response, res);
+  }
+  handleResult(isHeadRequest, response, res);
 }
 
 function hasMessage(
@@ -341,7 +354,7 @@ function completeRequest(
   requestContext.error = error;
   const monitorExecution = executeMonitors(route.methods, path, requestContext);
   return continueWith(monitorExecution, () =>
-    handleResult(
+    sendNegotiated(
       route.method === "head",
       requestContext.response,
       requestContext.rawResponse,
