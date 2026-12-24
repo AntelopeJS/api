@@ -77,6 +77,7 @@ export default defineConfig({
 | `shutdownGracePeriodMs` | `1000`, `5000` at shutdown   | How long a stop lets in-flight requests finish, in milliseconds. Event streams and websockets still open when it elapses are destroyed. Unset, the drain at project shutdown uses the 5 s the core waits for it before it stops the other modules, so an event stream or websocket left open holds the shutdown for those 5 s. The core caps the whole shutdown at 10 s. |
 | `compression`           | `true`                       | Send JSON and script answers over 1 KB with gzip to the clients that accept it. Set to `false` when a proxy in front of the module already compresses. See [Compression](#compression).                                                                                                                                                                                  |
 | `cors`                  | none                         | CORS policy. `allowedMethods` defaults to `GET,HEAD,PUT,PATCH,POST,DELETE`, and `credentials` defaults to `true`. Change it at run time with `SetCorsConfig()`.                                                                                                                                                                                                          |
+| `openapi`               | none                         | `{ title, version }` of an OpenAPI 3.1 document of the registered routes, which the module then serves at `GET /openapi.json`. See [OpenAPI document](#openapi-document).                                                                                                                                                                                                |
 
 In development, loopback origins (`localhost`, `127.0.0.1`, `[::1]`, any port) pass CORS without configuration. List every other origin in `allowedOrigins`.
 
@@ -91,6 +92,19 @@ The module compresses an answer with gzip when all of these are true:
 The compressed answer carries `Content-Encoding: gzip` and its own `Content-Length`. A strong `ETag` becomes weak (`W/"..."`), because its bytes differ from the plain answer, so compare `If-None-Match` without the `W/` prefix. Both the compressed and the plain answer carry `Vary: Accept-Encoding`.
 
 The module sends these answers without compressing them: a stream still open when the handler returns, server-sent events, a `206`, a `500`, and an answer that already has a `Content-Encoding`. To keep one route uncompressed, set `Content-Encoding: identity` on its answer.
+
+### OpenAPI document
+
+With `openapi: { title: "My API", version: "1.0.0" }`, the module answers `GET /openapi.json` with an OpenAPI 3.1 document of the routes registered at that moment. The document names every route to whoever can reach the server, so the module serves none by default.
+
+Each operation holds the path, the method, and what the built-in parameter decorators read: path, query and header parameters, the body and its content type, and the content type of a `@WriteStream()`. `@Parameter("authorization", "header")` becomes a security scheme, because OpenAPI ignores a header parameter of that name.
+
+A decorator holds no TypeScript type, so a body accepts any value and an answer has no schema. The `x-undescribed` list names the rest that the document leaves out:
+
+- WebSocket routes, routes with a `::` catch-all segment, and routes registered for any method.
+- Parameters whose decorator does not say what it reads, such as `@Context()` and an authentication guard. A custom decorator says it with the last argument of `SetParameterProvider`.
+
+The document never mentions the status codes and bodies of an `HTTPResult`, nor what a prefix or postfix handler reads or answers.
 
 ### Config variables
 
@@ -160,12 +174,12 @@ export function stop(): void {}
 
 <!-- antelopejs-docs-compat:start -->
 
-| Package                          | Supported | Tested with |
-| -------------------------------- | --------- | ----------- |
-| `@antelopejs/core`               | `~1.26.0` | `1.26.2`    |
-| `@antelopejs/interface-api`      | `~0.4.0`  | `0.4.0`     |
-| `@antelopejs/interface-api-util` | `~0.4.0`  | `0.4.0`     |
-| `@antelopejs/interface-core`     | `~0.5.1`  | `0.5.5`     |
+| Package                          | Supported                                          | Tested with                                        |
+| -------------------------------- | -------------------------------------------------- | -------------------------------------------------- |
+| `@antelopejs/core`               | `~1.26.0`                                          | `1.26.2`                                           |
+| `@antelopejs/interface-api`      | `https://pkg.pr.new/@antelopejs/interface-api@180` | `https://pkg.pr.new/@antelopejs/interface-api@180` |
+| `@antelopejs/interface-api-util` | `~0.4.0`                                           | `0.4.0`                                            |
+| `@antelopejs/interface-core`     | `~0.5.1`                                           | `0.5.5`                                            |
 
 <!-- antelopejs-docs-compat:end -->
 

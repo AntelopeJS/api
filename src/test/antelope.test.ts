@@ -8,6 +8,7 @@ export default defineConfig({
       source: { type: "local", path: "." },
       config: {
         publicBaseUrl: "https://api.test.example.com",
+        openapi: { title: "api-test", version: "1.2.3" },
         servers: [
           {
             protocol: "http",

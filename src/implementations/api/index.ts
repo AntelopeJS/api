@@ -18,6 +18,7 @@ import {
   unregisterHandler,
 } from "../../server";
 import { type Awaitable, pendingOf } from "../../thenable";
+import { ownEntries } from "../../computed-entries";
 
 type ComputedValue = ReturnType<ParameterModifier>;
 
@@ -138,16 +139,6 @@ function applyModifiers(
     value = modifiers[index].call(controller, context, value);
   }
   return pendingOf(value) ?? value;
-}
-
-function ownEntries(
-  table: Record<PropertyKey, ComputedParameter>,
-): Array<[PropertyKey, ComputedParameter]> {
-  const bySymbol: Record<symbol, ComputedParameter> = table;
-  const symbols = Object.getOwnPropertySymbols(bySymbol).map(
-    (symbol): [PropertyKey, ComputedParameter] => [symbol, bySymbol[symbol]],
-  );
-  return [...Object.entries(table), ...symbols];
 }
 
 function compileController(
@@ -352,6 +343,11 @@ function compileHandler(handler: RouteHandler): HandlerPlan {
     controller: compileController(controllerClass, handler.properties),
     parameters: handler.parameters.map(compileParameter),
   };
+}
+
+/** The registered handlers, in the order the router tries them. */
+export function registeredHandlers(): Iterable<RouteHandler> {
+  return registeredRoutes.values();
 }
 
 export const routesProxy = {

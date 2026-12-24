@@ -22,6 +22,7 @@ export default defineConfig({
         installCommand: ["npx tsc"],
       },
       config: {
+        openapi: { title: "Playground", version: "0.0.1" },
         servers: [
           {
             protocol: "http",

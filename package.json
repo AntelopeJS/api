@@ -31,6 +31,7 @@
   "scripts": {
     "build": "rimraf dist && tsc",
     "dev": "ajs project run -w -p playground",
+    "openapi": "node playground/openapi/demo.mts",
     "format": "oxfmt .",
     "lint:fix": "oxlint --fix",
     "lint": "oxlint",
@@ -44,13 +45,13 @@
     "size": "antelopejs-check-size",
     "sync": "antelopejs-sync",
     "sync:check": "antelopejs-sync --check",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p ./playground/tsconfig.json && tsc --noEmit -p ./playground/tsconfig.config.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p ./playground/tsconfig.json && tsc --noEmit -p ./playground/tsconfig.config.json && tsc --noEmit -p ./playground/openapi/tsconfig.json",
     "suppressions": "antelopejs-suppressions",
     "suppressions:update": "antelopejs-suppressions --update",
     "ci:gates": "npx -y --loglevel=error github:AntelopeJS/.github#v2 docs skills extra module-locks secrets"
   },
   "dependencies": {
-    "@antelopejs/interface-api": "~0.4.0",
+    "@antelopejs/interface-api": "https://pkg.pr.new/@antelopejs/interface-api@180",
     "@antelopejs/interface-api-util": "~0.4.0",
     "@antelopejs/interface-core": "~0.5.1",
     "reflect-metadata": "^0.2.2",
