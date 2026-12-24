@@ -15,6 +15,8 @@ import { assertPublicBaseUrl, configVars } from "./config-vars";
 import { unwatchModulesLifecycle, watchModulesLifecycle } from "./startup-gate";
 import { createConfiguredServer } from "./server-factory";
 import { configure, getConfig, setCorsConfig } from "./module-config";
+import { describeRoutes } from "./openapi";
+import { registerHandler, unregisterHandler } from "./route-table";
 
 export { configure, getConfig, setCorsConfig };
 import {
@@ -29,6 +31,9 @@ import {
   shouldAllowPortFallback,
 } from "./dev-registry";
 import "./middlewares/cors";
+
+const OPENAPI_ROUTE_ID = "openapi";
+const OPENAPI_LOCATION = "/openapi.json";
 
 let servers: net.Server[] = [];
 let listening = false;
@@ -106,10 +111,20 @@ export async function construct(config: Config): Promise<void> {
   applyReservedPorts();
   await resolveDevMode();
 
+  const implementation = await import("./implementations/api");
   void ImplementInterface(
     await import("@antelopejs/interface-api"),
-    await import("./implementations/api"),
+    implementation,
   );
+  const { openapi } = getConfig();
+  unregisterHandler(OPENAPI_ROUTE_ID);
+  if (openapi) {
+    registerHandler(
+      OPENAPI_ROUTE_ID,
+      { mode: "handler", method: "get", location: OPENAPI_LOCATION },
+      () => describeRoutes(openapi, implementation.registeredHandlers()),
+    );
+  }
   watchModulesLifecycle();
   start();
 }

@@ -2,6 +2,8 @@ import type * as http from "node:http";
 import type * as https from "node:https";
 import type { CorsConfig } from "@antelopejs/interface-api";
 
+import type { OpenApiInfo } from "./openapi";
+
 export type ServerProtocol = "http" | "https";
 export type SocketProtocol = "ws" | "wss";
 
@@ -31,6 +33,12 @@ export interface Config {
    * clients that accept it. Defaults to `true`.
    */
   compression?: boolean;
+  /**
+   * Serves the OpenAPI 3.1 document of the registered routes at
+   * `GET /openapi.json`, with this title and version. Without it, the module
+   * serves no document: it names every route to whoever can reach the server.
+   */
+  openapi?: OpenApiInfo;
   /**
    * How long, in milliseconds, `stop` and `drain` let served connections
    * finish before they destroy them. In-flight requests complete within
