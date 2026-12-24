@@ -11,6 +11,8 @@
     "@antelopejs/interface-core": "~0.5.1"
   },
   "devDependencies": {
+    "@hey-api/openapi-ts": "0.99.0",
+    "@seriousme/openapi-schema-validator": "2.12.0",
     "@types/node": "^24.19.5",
     "prettier": "^2.6.1",
     "typescript": "^5.8.3"
