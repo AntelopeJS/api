@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.9.0
+
+[compare changes](https://github.com/AntelopeJS/api/compare/v1.8.1...v1.9.0)
+
+### 🚀 Enhancements
+
+- **server:** Send JSON and script answers over 1 KB with gzip ([#219](https://github.com/AntelopeJS/api/pull/219))
+
+### 🏡 Chore
+
+- **deps:** Update pnpm to v10.34.10 ([#216](https://github.com/AntelopeJS/api/pull/216))
+- **deps:** Update non-major dependencies ([#217](https://github.com/AntelopeJS/api/pull/217))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.12 ([#218](https://github.com/AntelopeJS/api/pull/218))
+- **deps:** Update antelopejs packages ([#220](https://github.com/AntelopeJS/api/pull/220))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v1.8.1
 
 [compare changes](https://github.com/AntelopeJS/api/compare/v1.8.0...v1.8.1)
