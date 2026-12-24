@@ -271,9 +271,10 @@ export function registerHandler(
     id,
     callback: handler,
     priority,
+    location: `/${parts.join("/")}`,
   };
   if (parts.every((part) => !part.includes(":"))) {
-    identifiableHandler.exactPath = `/${parts.join("/")}`;
+    identifiableHandler.exactPath = identifiableHandler.location;
   }
   level.handlers.push(identifiableHandler);
   updateExactHandler(source, routeMethod, level);
