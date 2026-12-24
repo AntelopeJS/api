@@ -13,6 +13,7 @@ import {
 
 import { getConfig, listenServers, setCorsConfig } from "../../index";
 import {
+  type RouteCallback,
   type RouteResult,
   registerHandler,
   unregisterHandler,
@@ -363,6 +364,11 @@ export const routesProxy = {
     }
     registeredRoutes.set(id, handler);
     let plan: HandlerPlan | undefined;
+    const callback: RouteCallback = (context: RequestContextDev) => {
+      plan ??= compileHandler(handler);
+      return invokeHandler(plan, context);
+    };
+    callback.matchedRoute = { id, handler };
     registerHandler(
       `dev/${id}`,
       {
@@ -371,10 +377,7 @@ export const routesProxy = {
         location: handler.location,
         priority: handler.priority,
       },
-      (context: RequestContextDev) => {
-        plan ??= compileHandler(handler);
-        return invokeHandler(plan, context);
-      },
+      callback,
     );
   },
   unregister: (id: string): void => {

@@ -21,6 +21,12 @@ import {
   type HandlerResult,
   hasHandlers,
 } from "./route-table";
+import {
+  isRouteCallback,
+  matchedRouteOf,
+  type SelectedRoute,
+  selectRoute,
+} from "./route-selection";
 
 export type {
   RequestContext,
@@ -124,12 +130,6 @@ function cloneResponse(response: HTTPResult) {
   );
   copyHeaders(response, snapshot);
   return snapshot;
-}
-
-function isRouteCallback(
-  handler: HandlerResult | RouteCallback,
-): handler is RouteCallback {
-  return typeof handler === "function";
 }
 
 function executeHandler(
@@ -274,42 +274,6 @@ function executeHandlerAndPostfix(
   });
 }
 
-/** The handler a request runs and the methods its prefixes, postfixes and monitors are registered under. */
-interface SelectedRoute {
-  method: string;
-  handler: HandlerResult | RouteCallback | undefined;
-  methods: readonly string[];
-}
-
-function asSingleHandler(
-  handler: ReturnType<typeof findRouteHandler>,
-): HandlerResult | RouteCallback | undefined {
-  return Array.isArray(handler) ? undefined : handler;
-}
-
-/**
- * Selects the handler for a request. A HEAD request without a HEAD handler
- * runs the GET handler, together with the HEAD and the GET middleware.
- */
-function selectRoute(
-  method: string,
-  path: string[],
-  exactPath: string,
-): SelectedRoute {
-  const handler = findRouteHandler("handler", method, path, exactPath);
-  if (handler || method !== "head") {
-    return { method, handler: asSingleHandler(handler), methods: [method] };
-  }
-  const getHandler = asSingleHandler(
-    findRouteHandler("handler", "get", path, exactPath),
-  );
-  return {
-    method,
-    handler: getHandler,
-    methods: getHandler ? [method, "get"] : [method],
-  };
-}
-
 function executeRequest(
   route: SelectedRoute,
   path: string[],
@@ -405,6 +369,7 @@ function processRequest(
   const method = req.method?.toLowerCase() || "get";
 
   const route = selectRoute(method, path, url.pathname);
+  requestContext.matchedRoute = matchedRouteOf(route.handler);
 
   try {
     const execution = executeRequest(route, path, requestContext);
@@ -522,6 +487,7 @@ async function processUpgrade(
       mustSendResponse = true;
       mustDestroySocket = true;
     } else {
+      requestContext.matchedRoute = matchedRouteOf(handler);
       const prefixExecution = executeMiddleware(
         "prefix",
         [method],
