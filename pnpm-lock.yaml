@@ -9,11 +9,11 @@ importers:
   .:
     dependencies:
       '@antelopejs/interface-api':
-        specifier: ~0.4.0
-        version: 0.4.0(@antelopejs/interface-core@0.5.5)
+        specifier: https://pkg.pr.new/@antelopejs/interface-api@180
+        version: https://pkg.pr.new/@antelopejs/interface-api@180(@antelopejs/interface-core@0.5.5)
       '@antelopejs/interface-api-util':
         specifier: ~0.4.0
-        version: 0.4.0(@antelopejs/interface-api@0.4.0(@antelopejs/interface-core@0.5.5))(@antelopejs/interface-core@0.5.5)
+        version: 0.4.0(@antelopejs/interface-api@https://pkg.pr.new/@antelopejs/interface-api@180(@antelopejs/interface-core@0.5.5))(@antelopejs/interface-core@0.5.5)
       '@antelopejs/interface-core':
         specifier: ~0.5.1
         version: 0.5.5
@@ -85,11 +85,11 @@ importers:
   playground:
     dependencies:
       '@antelopejs/interface-api':
-        specifier: ~0.4.0
-        version: 0.4.0(@antelopejs/interface-core@0.5.5)
+        specifier: https://pkg.pr.new/@antelopejs/interface-api@180
+        version: https://pkg.pr.new/@antelopejs/interface-api@180(@antelopejs/interface-core@0.5.5)
       '@antelopejs/interface-api-util':
         specifier: ~0.4.0
-        version: 0.4.0(@antelopejs/interface-api@0.4.0(@antelopejs/interface-core@0.5.5))(@antelopejs/interface-core@0.5.5)
+        version: 0.4.0(@antelopejs/interface-api@https://pkg.pr.new/@antelopejs/interface-api@180(@antelopejs/interface-core@0.5.5))(@antelopejs/interface-core@0.5.5)
       '@antelopejs/interface-core':
         specifier: ~0.5.1
         version: 0.5.5
@@ -124,12 +124,15 @@ packages:
 
   '@antelopejs/interface-api-util@0.4.0':
     resolution: {integrity: sha512-zeZKfyVrZ4O1//3Dj2Uz0HipnwfP7PAETgQAGGHHO9sxtr5q2Wqvrs/rw/cn4/ly4RbfO3JxOSEdJuYTebFIQg==}
+    version: 0.4.0
     peerDependencies:
       '@antelopejs/interface-api': ~0.4.0
       '@antelopejs/interface-core': ~0.5.1
 
-  '@antelopejs/interface-api@0.4.0':
-    resolution: {integrity: sha512-bjUzzGUuyMhRF8T0MDllVz3E4lREVvcxJxaICJWSUbPGOIGn+eb/OJZryUcVcgyEigq8/s+whXhZM1fMMzMzOA==}
+  '@antelopejs/interface-api@https://pkg.pr.new/@antelopejs/interface-api@180':
+    resolution: {integrity: sha512-oOF5OcPpRHxunjx9SXxtuYNl014FJZKz5VhPCl+Hrhr4Imu4x2093IDuHyfWcZj+XLc0eYuzCzFYhJISBhq5rQ==, tarball: https://pkg.pr.new/@antelopejs/interface-api@180}
+    version: 0.0.0-pr.180.161.g646456d
+    engines: {node: '>=24'}
     peerDependencies:
       '@antelopejs/interface-core': ~0.5.1
 
@@ -2750,12 +2753,12 @@ snapshots:
     optionalDependencies:
       mocha: 11.8.0
 
-  '@antelopejs/interface-api-util@0.4.0(@antelopejs/interface-api@0.4.0(@antelopejs/interface-core@0.5.5))(@antelopejs/interface-core@0.5.5)':
+  '@antelopejs/interface-api-util@0.4.0(@antelopejs/interface-api@https://pkg.pr.new/@antelopejs/interface-api@180(@antelopejs/interface-core@0.5.5))(@antelopejs/interface-core@0.5.5)':
     dependencies:
-      '@antelopejs/interface-api': 0.4.0(@antelopejs/interface-core@0.5.5)
+      '@antelopejs/interface-api': https://pkg.pr.new/@antelopejs/interface-api@180(@antelopejs/interface-core@0.5.5)
       '@antelopejs/interface-core': 0.5.5
 
-  '@antelopejs/interface-api@0.4.0(@antelopejs/interface-core@0.5.5)':
+  '@antelopejs/interface-api@https://pkg.pr.new/@antelopejs/interface-api@180(@antelopejs/interface-core@0.5.5)':
     dependencies:
       '@antelopejs/interface-core': 0.5.5
 

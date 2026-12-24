@@ -174,12 +174,12 @@ export function stop(): void {}
 
 <!-- antelopejs-docs-compat:start -->
 
-| Package                          | Supported | Tested with |
-| -------------------------------- | --------- | ----------- |
-| `@antelopejs/core`               | `~1.26.0` | `1.26.2`    |
-| `@antelopejs/interface-api`      | `~0.4.0`  | `0.4.0`     |
-| `@antelopejs/interface-api-util` | `~0.4.0`  | `0.4.0`     |
-| `@antelopejs/interface-core`     | `~0.5.1`  | `0.5.5`     |
+| Package                          | Supported                                          | Tested with                                        |
+| -------------------------------- | -------------------------------------------------- | -------------------------------------------------- |
+| `@antelopejs/core`               | `~1.26.0`                                          | `1.26.2`                                           |
+| `@antelopejs/interface-api`      | `https://pkg.pr.new/@antelopejs/interface-api@180` | `https://pkg.pr.new/@antelopejs/interface-api@180` |
+| `@antelopejs/interface-api-util` | `~0.4.0`                                           | `0.4.0`                                            |
+| `@antelopejs/interface-core`     | `~0.5.1`                                           | `0.5.5`                                            |
 
 <!-- antelopejs-docs-compat:end -->
 
