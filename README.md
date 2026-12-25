@@ -80,6 +80,8 @@ export default defineConfig({
 
 In development, loopback origins (`localhost`, `127.0.0.1`, `[::1]`, any port) pass CORS without configuration. List every other origin in `allowedOrigins`.
 
+A WebSocket upgrade follows the same policy: the module answers `403` to an `Origin` that `allowedOrigins` does not match. The server's own origin, which is the requested host or `publicBaseUrl`, always passes, and so does a request without an `Origin` header, such as one from a server or a command-line client. Without a `cors` configuration, no other origin passes. `allowedOrigins` compares a string exactly, so `"*"` matches no origin. To accept origins by pattern, use a RegExp.
+
 ### Compression
 
 The module compresses an answer with gzip when all of these are true:
