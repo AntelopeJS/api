@@ -74,7 +74,7 @@ function alignNotModified(response: HTTPResult, res: ServerResponse): void {
   }
 }
 
-function writeStreamOf(response: HTTPResult) {
+export function writeStreamOf(response: HTTPResult) {
   return response.getWriteStream(
     response.getContentType(),
     response.getStatus(),
