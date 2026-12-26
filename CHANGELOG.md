@@ -1,5 +1,26 @@
 # Changelog
 
+## v1.10.0
+
+[compare changes](https://github.com/AntelopeJS/api/compare/v1.9.0...v1.10.0)
+
+### 🚀 Enhancements
+
+- **server:** Apply the CORS origins to WebSocket upgrades ([#226](https://github.com/AntelopeJS/api/pull/226))
+- **server:** Name the matched route on the request context ([#221](https://github.com/AntelopeJS/api/pull/221))
+
+### 🩹 Fixes
+
+- **server:** End a request the server cannot answer as asked ([#225](https://github.com/AntelopeJS/api/pull/225))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#224](https://github.com/AntelopeJS/api/pull/224))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v1.9.0
 
 [compare changes](https://github.com/AntelopeJS/api/compare/v1.8.1...v1.9.0)
