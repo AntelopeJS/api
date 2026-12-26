@@ -8,6 +8,7 @@ import { gateResponse } from "./startup-gate";
 import { getConfig } from "./module-config";
 import { applyCors } from "./middlewares/cors";
 import { negotiateGzip, sendGzip } from "./compression";
+import * as failure from "./request-failure";
 import { type Awaitable, continueWith, pendingOf } from "./thenable";
 import type {
   RequestContext,
@@ -48,6 +49,7 @@ function sendNegotiated(
   if (getConfig().compression !== false && negotiateGzip(response, res)) {
     return sendGzip(isHeadRequest, response, res);
   }
+  failure.failOnStreamError(response, res);
   handleResult(isHeadRequest, response, res);
 }
 
@@ -381,10 +383,10 @@ function processRequest(
   res: ServerResponse,
   protocol: "http" | "https",
 ): Awaitable<void> {
-  const url = new URL(
-    req.url || "",
-    `${protocol}://${req.headers.host || "localhost"}`,
-  );
+  const url = failure.requestUrl(req, protocol);
+  if (!url) {
+    return handleResult(req.method === "HEAD", failure.badRequest(), res);
+  }
   const requestContext: RequestContext = {
     rawRequest: req,
     rawResponse: res,
@@ -420,15 +422,20 @@ function processRequest(
   return completeRequest(false, undefined, route, path, requestContext);
 }
 
+/**
+ * Answers `req`. Never throws and never rejects: an answer that fails to go
+ * out ends this request only, through {@link failure.failResponse}.
+ */
 export function requestListener(
   req: IncomingMessage,
   res: ServerResponse,
   protocol: "http" | "https",
 ): Awaitable<void> {
   try {
-    return processRequest(req, res, protocol);
+    const pending = pendingOf(processRequest(req, res, protocol));
+    return pending?.catch((error: unknown) => failure.failResponse(res, error));
   } catch (error) {
-    return Promise.reject(error);
+    failure.failResponse(res, error);
   }
 }
 
@@ -459,6 +466,11 @@ function refuseUpgrade(
   handleResult(false, response, res);
 }
 
+/**
+ * Answers an upgrade request. Never rejects: a failure ends this connection
+ * only, through {@link failure.failResponse}, and closes `socket` when no answer
+ * holds it.
+ */
 export async function upgradeListener(
   req: IncomingMessage,
   socket: stream.Duplex,
@@ -466,10 +478,25 @@ export async function upgradeListener(
   protocol: "ws" | "wss",
 ) {
   const res = new ServerResponse(req);
-  const url = new URL(
-    req.url || "",
-    `${protocol}://${req.headers.host || "localhost"}`,
+  await failure.failUpgradeOnError(
+    processUpgrade(req, socket, head, protocol, res),
+    res,
+    socket,
   );
+}
+
+async function processUpgrade(
+  req: IncomingMessage,
+  socket: stream.Duplex,
+  head: Buffer,
+  protocol: "ws" | "wss",
+  res: ServerResponse,
+) {
+  const url = failure.requestUrl(req, protocol);
+  if (!url) {
+    refuseUpgrade(failure.badRequest(), res, socket);
+    return;
+  }
   const requestContext: RequestContext = {
     rawRequest: req,
     rawResponse: res,
