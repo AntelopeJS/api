@@ -100,6 +100,41 @@ function resolveCorsConfig(): CorsConfig | undefined {
   return isDevMode() ? DEV_FALLBACK_CORS_CONFIG : undefined;
 }
 
+function isOwnOrigin(origin: string, url: URL): boolean {
+  if (origin === `https://${url.host}`) {
+    return true;
+  }
+  if (url.protocol === "ws:" && origin === `http://${url.host}`) {
+    return true;
+  }
+
+  const publicUrl = URL.parse(getConfig().publicBaseUrl ?? "");
+  return (
+    publicUrl !== null && origin === `${publicUrl.protocol}//${publicUrl.host}`
+  );
+}
+
+/**
+ * Answers 403 to a WebSocket upgrade from an origin that is neither allowed by
+ * CORS nor the server's own, which is the requested host or `publicBaseUrl`,
+ * and returns whether it did. A `ws:` server accepts its host under `https:`
+ * too, since a proxy in front of it may end TLS. A request without an origin
+ * does not come from a page, and passes.
+ */
+export function refuseOrigin(requestContext: RequestContext): boolean {
+  const { origin } = requestContext.rawRequest.headers;
+  if (
+    !origin ||
+    isOwnOrigin(origin, requestContext.url) ||
+    isRequestOriginAllowed(origin, resolveCorsConfig() ?? {})
+  ) {
+    return false;
+  }
+
+  requestContext.response = new HTTPResult(403, "Origin not allowed");
+  return true;
+}
+
 function isCredentialsEnabled(cors: CorsConfig): boolean {
   return cors.credentials ?? DEFAULT_CREDENTIALS;
 }

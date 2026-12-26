@@ -6,7 +6,7 @@ import { HTTPResult, IsHTTPResult } from "@antelopejs/interface-api";
 
 import { gateResponse } from "./startup-gate";
 import { getConfig } from "./module-config";
-import { applyCors } from "./middlewares/cors";
+import { applyCors, refuseOrigin } from "./middlewares/cors";
 import { negotiateGzip, sendGzip } from "./compression";
 import * as failure from "./request-failure";
 import { type Awaitable, continueWith, pendingOf } from "./thenable";
@@ -505,7 +505,7 @@ async function processUpgrade(
     response: new HTTPResult(404, "Not Found"),
   };
 
-  if (answerFromGate(requestContext)) {
+  if (answerFromGate(requestContext) || refuseOrigin(requestContext)) {
     refuseUpgrade(requestContext.response, res, socket);
     return;
   }
