@@ -4,6 +4,12 @@
 
 [compare changes](https://github.com/AntelopeJS/api/compare/v1.9.0...v1.10.0)
 
+### ⚠️ Upgrade notes
+
+- api 1.10 needs `@antelopejs/core` ~1.27 and `@antelopejs/interface-api` ~0.4.1.
+- A WebSocket upgrade now follows the CORS origins, as an HTTP request does: an `Origin` that `cors.allowedOrigins` does not match gets `403`. List the origin of every page that opens a WebSocket. A page on the API's own origin needs no entry, and neither does a client that sends no `Origin`. Desktop and mobile shells count when they send an origin such as `capacitor://localhost` or `null`.
+- If a proxy rewrites the `Host` header, set `publicBaseUrl` to the origin browsers use.
+
 ### 🚀 Enhancements
 
 - **server:** Apply the CORS origins to WebSocket upgrades ([#226](https://github.com/AntelopeJS/api/pull/226))
