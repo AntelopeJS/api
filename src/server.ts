@@ -4,6 +4,7 @@ import { type WebSocket, WebSocketServer } from "ws";
 import { type IncomingMessage, ServerResponse } from "node:http";
 import { HTTPResult, IsHTTPResult } from "@antelopejs/interface-api";
 
+import { HttpRequests, locationOf } from "./diagnostics";
 import { gateResponse } from "./startup-gate";
 import { getConfig } from "./module-config";
 import { applyCors } from "./middlewares/cors";
@@ -362,6 +363,27 @@ function completeRequest(
   );
 }
 
+function serveRoute(
+  route: SelectedRoute,
+  path: string[],
+  requestContext: RequestContext,
+): Awaitable<void> {
+  try {
+    const execution = executeRequest(route, path, requestContext);
+    const pending = pendingOf(execution);
+    if (pending) {
+      return pending.then(
+        () => completeRequest(false, undefined, route, path, requestContext),
+        (error: unknown) =>
+          completeRequest(true, error, route, path, requestContext),
+      );
+    }
+  } catch (error) {
+    return completeRequest(true, error, route, path, requestContext);
+  }
+  return completeRequest(false, undefined, route, path, requestContext);
+}
+
 /**
  * Answers a request the startup gate holds back. CORS goes first, so a
  * browser can complete its preflight and read the 503. No route,
@@ -403,21 +425,17 @@ function processRequest(
   const method = req.method?.toLowerCase() || "get";
 
   const route = selectRoute(method, path, url.pathname);
-
-  try {
-    const execution = executeRequest(route, path, requestContext);
-    const pending = pendingOf(execution);
-    if (pending) {
-      return pending.then(
-        () => completeRequest(false, undefined, route, path, requestContext),
-        (error: unknown) =>
-          completeRequest(true, error, route, path, requestContext),
-      );
-    }
-  } catch (error) {
-    return completeRequest(true, error, route, path, requestContext);
+  if (!HttpRequests.hasSubscribers) {
+    return serveRoute(route, path, requestContext);
   }
-  return completeRequest(false, undefined, route, path, requestContext);
+  return HttpRequests.traceSync(
+    serveRoute,
+    { context: requestContext, route: locationOf(route.handler, url.pathname) },
+    undefined,
+    route,
+    path,
+    requestContext,
+  );
 }
 
 export function requestListener(

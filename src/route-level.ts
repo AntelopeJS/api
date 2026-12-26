@@ -6,6 +6,8 @@ interface IdentifiableRouteCallback {
   id: string;
   callback: RouteCallback;
   priority: HandlerPriority;
+  /** The location the handler is registered at, such as `/orders/:id`. */
+  location: string;
 }
 
 export interface IndexedRouteCallback extends IdentifiableRouteCallback {
@@ -39,6 +41,7 @@ export interface HandlerResult {
   handler: RouteCallback;
   parameters: Record<string, string>;
   priority: HandlerPriority;
+  location: string;
 }
 
 const special = new Set([

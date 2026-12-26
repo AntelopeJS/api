@@ -165,6 +165,7 @@ function collectHandlers(search: HandlerSearch, level: RouteLevel): void {
       handler: handler.callback,
       parameters: { ...search.parameters },
       priority: handler.priority,
+      location: handler.location,
     });
   }
 }
@@ -183,6 +184,7 @@ export function findHandlers(
         handler: level.handlers[0].callback,
         parameters: search.parameters,
         priority: level.handlers[0].priority,
+        location: level.handlers[0].location,
       });
     }
     return;
