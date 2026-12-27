@@ -6,6 +6,7 @@ import { HTTPResult, IsHTTPResult } from "@antelopejs/interface-api";
 
 import { gateResponse } from "./startup-gate";
 import { getConfig } from "./module-config";
+import { describeRequest, HttpRequests } from "./diagnostics";
 import { applyCors, refuseOrigin } from "./middlewares/cors";
 import { negotiateGzip, sendGzip } from "./compression";
 import * as failure from "./request-failure";
@@ -372,7 +373,12 @@ function processRequest(
   requestContext.matchedRoute = matchedRouteOf(route.handler);
 
   try {
-    const execution = executeRequest(route, path, requestContext);
+    const execution = HttpRequests.hasSubscribers
+      ? HttpRequests.tracePromise(
+          async () => executeRequest(route, path, requestContext),
+          describeRequest(requestContext),
+        )
+      : executeRequest(route, path, requestContext);
     const pending = pendingOf(execution);
     if (pending) {
       return pending.then(
