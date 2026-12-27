@@ -11,6 +11,7 @@ import {
   runWithRequestPrincipal,
 } from "@antelopejs/interface-api";
 
+import { ownEntries } from "../../computed-entries";
 import { getConfig, listenServers, setCorsConfig } from "../../index";
 import {
   type RouteCallback,
@@ -139,16 +140,6 @@ function applyModifiers(
     value = modifiers[index].call(controller, context, value);
   }
   return pendingOf(value) ?? value;
-}
-
-function ownEntries(
-  table: Record<PropertyKey, ComputedParameter>,
-): Array<[PropertyKey, ComputedParameter]> {
-  const bySymbol: Record<symbol, ComputedParameter> = table;
-  const symbols = Object.getOwnPropertySymbols(bySymbol).map(
-    (symbol): [PropertyKey, ComputedParameter] => [symbol, bySymbol[symbol]],
-  );
-  return [...Object.entries(table), ...symbols];
 }
 
 function compileController(
