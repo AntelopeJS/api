@@ -3,7 +3,7 @@ import { tracingChannel } from "node:diagnostics_channel";
 import type { RequestContext } from "./request-context";
 
 /** The registered route a request runs, by name. */
-export interface HttpRouteDiagnostics {
+interface HttpRouteDiagnostics {
   /** Where the route is registered, such as `/orders/:id`. */
   readonly location: string;
   /** The class name of the controller that declares the handler. */
