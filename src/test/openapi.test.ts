@@ -200,4 +200,9 @@ describe("antelope-openapi, from what TypeScript erases", () => {
     const { responses } = operationOf("post", "/loans/ids");
     assert.deepEqual(responses[200], { description: "OK", content: PLAIN });
   });
+
+  it("leaves out an optional function, which JSON does not hold", () => {
+    const { properties } = documentOf().components.schemas.Loan;
+    assert.equal(properties?.onReturn, undefined);
+  });
 });

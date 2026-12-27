@@ -245,7 +245,9 @@ export class SchemaWriter {
     for (const property of this.checker.getPropertiesOfType(type)) {
       const value = this.checker.getTypeOfSymbol(property);
       const isSymbolKeyed = property.escapedName.toString().startsWith("__@");
-      if (isSymbolKeyed || value.getCallSignatures().length > 0) {
+      const isFunction =
+        this.checker.getNonNullableType(value).getCallSignatures().length > 0;
+      if (isSymbolKeyed || isFunction) {
         continue;
       }
       properties[property.name] = this.write(value);

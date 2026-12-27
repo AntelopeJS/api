@@ -194,6 +194,7 @@ type LoanId = string & { readonly __brand: "LoanId" };
 interface Loan {
   id: LoanId;
   days: number & { readonly __brand: "Days" };
+  onReturn?: () => void;
 }
 
 export class LoansController extends Controller("/loans") {
