@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type stream from "node:stream";
+import { finished, type Duplex } from "node:stream";
 import { HTTPResult } from "@antelopejs/interface-api";
 import { Logging } from "@antelopejs/interface-core/logging";
 
@@ -66,13 +66,20 @@ export function failResponse(res: ServerResponse, cause: unknown): void {
   }
 }
 
-/** Ends `res` through {@link failResponse} when the stream body of `response` fails. */
+/**
+ * Ends `res` through {@link failResponse} when the stream body of `response`
+ * fails, or closes before its end.
+ */
 export function failOnStreamError(
   response: HTTPResult,
   res: ServerResponse,
 ): void {
   if (response.isStream()) {
-    writeStreamOf(response).on("error", (cause) => failResponse(res, cause));
+    finished(writeStreamOf(response), { writable: false }, (cause) => {
+      if (cause) {
+        failResponse(res, cause);
+      }
+    });
   }
 }
 
@@ -84,7 +91,7 @@ export function failOnStreamError(
 export async function failUpgradeOnError(
   handling: Promise<void>,
   res: ServerResponse,
-  socket: stream.Duplex,
+  socket: Duplex,
 ): Promise<void> {
   try {
     await handling;

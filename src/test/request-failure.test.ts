@@ -104,6 +104,24 @@ function registerStreams(): void {
     setTimeout(() => body.destroy(new Error("source failed")), 20);
     return result;
   });
+  register("request-failure-cut", "handler", "/failure/cut", () => {
+    const result = new HTTPResult();
+    const body = result.getWriteStream("text/plain");
+    body.write("partial");
+    setTimeout(() => body.destroy(), 20);
+    return result;
+  });
+  register(
+    "request-failure-cut-early",
+    "handler",
+    "/failure/cut-early",
+    async () => {
+      const result = new HTTPResult();
+      result.getWriteStream("text/plain").destroy();
+      await new Promise(setImmediate);
+      return result;
+    },
+  );
 }
 
 describe("Requests the server cannot answer as asked", () => {
@@ -221,5 +239,15 @@ describe("Requests the server cannot answer as asked", () => {
     assert.match(body, /partial/);
     assert.equal(ended, false);
     assert.equal(logged.callCount, 1);
+  });
+
+  it("closes the connection when a stream body is destroyed before its end", async () => {
+    for (const path of ["/failure/cut", "/failure/cut-early"]) {
+      logged.resetHistory();
+      const [, ended] = await readStream(port, path);
+
+      assert.equal(ended, false, path);
+      assert.equal(logged.callCount, 1, path);
+    }
   });
 });
