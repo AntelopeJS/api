@@ -1,4 +1,5 @@
 import * as net from "node:net";
+import * as tls from "node:tls";
 
 import type { ServerConfig } from "./server-config";
 import {
@@ -33,8 +34,9 @@ export interface BoundListener extends ListenerAddress {
   serve: (server: net.Server) => void;
   /**
    * Stops accepting and frees the port once every connection has ended.
-   * Unserved connections are dropped at once; served ones get
-   * `gracePeriodMs` to finish before they are destroyed.
+   * Unserved connections are dropped at once, and so are served ones that
+   * never started a request; the others get `gracePeriodMs` to finish
+   * before they are destroyed.
    */
   close: (gracePeriodMs: number) => Promise<void>;
 }
@@ -50,6 +52,13 @@ export class PortReservationError extends Error {
 interface ListenAttempt {
   socket?: net.Server;
   error?: NodeJS.ErrnoException;
+}
+
+/** A connection as it was when its TLS handshake ended. */
+interface Handshake {
+  secured: tls.TLSSocket;
+  /** The encrypted bytes read from the connection by then. */
+  bytesRead: number;
 }
 
 const UNSERVED_GRACE_PERIOD_MS = 0;
@@ -92,16 +101,78 @@ function trackConnection(
   connection.once("close", () => connections.delete(connection));
 }
 
+function addressesOf(socket: net.Socket): string {
+  return `${socket.localAddress} ${socket.remoteAddress} ${socket.remotePort}`;
+}
+
+/**
+ * Records in `handshakes` the end of each TLS handshake of `server`, under
+ * the connection it ran on. Node hands over the secured socket without that
+ * connection, so the two are matched by their addresses.
+ */
+function trackHandshakes(
+  server: tls.Server,
+  handshakes: WeakMap<net.Socket, Handshake>,
+): void {
+  const connections = new Map<string, net.Socket>();
+  server.on("connection", (connection: net.Socket) => {
+    const addresses = addressesOf(connection);
+    connections.set(addresses, connection);
+    connection.once("close", () => connections.delete(addresses));
+  });
+  server.on("secureConnection", (secured) => {
+    const connection = connections.get(addressesOf(secured));
+    if (connection) {
+      const { bytesRead } = connection;
+      handshakes.set(connection, { secured, bytesRead });
+    }
+  });
+}
+
+/**
+ * Tells whether no byte of a request has arrived on `connection`. Over TLS,
+ * encrypted bytes read since the handshake may be a record still incomplete,
+ * which the secured socket does not count yet.
+ */
+function isSilent(connection: net.Socket, handshake?: Handshake): boolean {
+  if (!handshake) {
+    return connection.bytesRead === 0;
+  }
+  return (
+    handshake.secured.bytesRead === 0 &&
+    connection.bytesRead === handshake.bytesRead
+  );
+}
+
+/**
+ * Runs `callback` once the bytes that have already reached this machine are
+ * read. The first turn of the event loop may be past its read phase; the
+ * second goes through a whole one.
+ */
+function afterPendingReads(callback: () => void): void {
+  setImmediate(() => setImmediate(callback));
+}
+
 /**
  * Stops accepting and resolves once every accepted connection has ended,
- * destroying the ones still open after `gracePeriodMs`.
+ * destroying the silent ones at once, as `server.close()` only does for
+ * connections that already served a request, and the others still open after
+ * `gracePeriodMs`.
  */
 function closeSocket(
   socket: net.Server,
   connections: Set<net.Socket>,
+  handshakes: WeakMap<net.Socket, Handshake>,
   gracePeriodMs: number,
 ): Promise<void> {
   return new Promise((resolve) => {
+    afterPendingReads(() => {
+      connections.forEach((connection) => {
+        if (isSilent(connection, handshakes.get(connection))) {
+          connection.destroy();
+        }
+      });
+    });
     const forcedClose = setTimeout(() => {
       connections.forEach((connection) => connection.destroy());
     }, gracePeriodMs);
@@ -122,6 +193,7 @@ function createListener(
 ): BoundListener {
   const queued = new Set<net.Socket>();
   const connections = new Set<net.Socket>();
+  const handshakes = new WeakMap<net.Socket, Handshake>();
   let target: net.Server | undefined;
 
   socket.unref();
@@ -141,6 +213,9 @@ function createListener(
       target = server;
       socket.ref();
       adoptAsListening(server);
+      if (server instanceof tls.Server) {
+        trackHandshakes(server, handshakes);
+      }
       queued.forEach((connection) => handOver(server, connection));
       queued.clear();
     },
@@ -148,6 +223,7 @@ function createListener(
       closeSocket(
         socket,
         connections,
+        handshakes,
         target ? gracePeriodMs : UNSERVED_GRACE_PERIOD_MS,
       ),
   };
