@@ -124,14 +124,29 @@ function attachServerListeners(
   );
 }
 
+/**
+ * Whether `req` asks for the one protocol this module switches to. Any other
+ * offer, such as the `h2c` some clients send on every first request, is
+ * ignored and the request answered as usual, as RFC 9110 allows.
+ */
+function isWebSocketUpgrade(req: http.IncomingMessage): boolean {
+  return req.headers.upgrade?.toLowerCase() === "websocket";
+}
+
 function createHTTPServer(config: HTTPConfig): net.Server {
-  const server = http.createServer(config);
+  const server = http.createServer({
+    shouldUpgradeCallback: isWebSocketUpgrade,
+    ...config,
+  });
   attachServerListeners(server, "http", "ws");
   return server;
 }
 
 function createHTTPSServer(config: HTTPSConfig): net.Server {
-  const server = https.createServer(config);
+  const server = https.createServer({
+    shouldUpgradeCallback: isWebSocketUpgrade,
+    ...config,
+  });
   attachServerListeners(server, "https", "wss");
   return server;
 }
