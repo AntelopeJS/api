@@ -24,7 +24,10 @@ interface ListenerAddress {
  * https server never binds a port of its own. Connections accepted before
  * `serve` are queued paused and unread, then handed to the server with
  * everything that follows, like Go's `net.Listen` followed by
- * `http.Serve`.
+ * `http.Serve`. The listener accepts every connection itself, so it
+ * applies the socket options an http or https server would apply on
+ * accept: `noDelay`, on by default, `keepAlive`, `keepAliveInitialDelay`
+ * and `highWaterMark`.
  */
 export interface BoundListener extends ListenerAddress {
   /** The bound socket, as the dev registry reads it. */
@@ -57,11 +60,20 @@ const UNSERVED_GRACE_PERIOD_MS = 0;
 const STRICT_PORT_HINT =
   " Port fallback is disabled; set strictPort to false in development to accept the next free port.";
 
-function listenOnce(port: number, host?: string): Promise<ListenAttempt> {
+function listenOnce(
+  port: number,
+  config: ServerConfig,
+): Promise<ListenAttempt> {
   return new Promise((resolve) => {
-    const socket = net.createServer({ pauseOnConnect: true });
+    const socket = net.createServer({
+      pauseOnConnect: true,
+      noDelay: config.noDelay ?? true,
+      keepAlive: config.keepAlive,
+      keepAliveInitialDelay: config.keepAliveInitialDelay,
+      highWaterMark: config.highWaterMark,
+    });
     socket.once("error", (error: NodeJS.ErrnoException) => resolve({ error }));
-    socket.listen({ port, host }, () => resolve({ socket }));
+    socket.listen({ port, host: config.host }, () => resolve({ socket }));
   });
 }
 
@@ -178,7 +190,7 @@ async function bindListener(
     requestedPort,
     allowPortFallback,
   )) {
-    const { socket, error } = await listenOnce(candidatePort, config.host);
+    const { socket, error } = await listenOnce(candidatePort, config);
     if (socket) {
       return createListener(socket, {
         host: config.host,
