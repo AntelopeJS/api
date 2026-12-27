@@ -32,6 +32,11 @@ export interface Config {
    */
   compression?: boolean;
   /**
+   * Whether complete `200` answers over 1 KB get a weak `ETag` of their body,
+   * and a `304` when the client already holds it. Defaults to `true`.
+   */
+  etag?: boolean;
+  /**
    * How long, in milliseconds, `stop` and `drain` let served connections
    * finish before they destroy them. In-flight requests complete within
    * it; event streams, websockets and other connections still open when
