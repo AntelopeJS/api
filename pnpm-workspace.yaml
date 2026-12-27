@@ -6,5 +6,3 @@ allowBuilds:
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - "@antelopejs/*"
-patchedDependencies:
-  "@antelopejs/interface-api@0.4.1": patches/@antelopejs__interface-api@0.4.1.patch

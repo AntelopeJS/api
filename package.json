@@ -54,7 +54,7 @@
     "ci:gates": "npx -y --loglevel=error github:AntelopeJS/.github#v2 docs skills extra module-locks secrets"
   },
   "dependencies": {
-    "@antelopejs/interface-api": "~0.4.1",
+    "@antelopejs/interface-api": "~0.4.2",
     "@antelopejs/interface-api-util": "~0.4.0",
     "@antelopejs/interface-core": "~0.5.1",
     "reflect-metadata": "^0.2.2",

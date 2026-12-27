@@ -4,21 +4,16 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-patchedDependencies:
-  '@antelopejs/interface-api@0.4.1':
-    hash: e3a00acceff673121716f97a24a70d0b2932dbb4318a22bae4419b921109e0a2
-    path: patches/@antelopejs__interface-api@0.4.1.patch
-
 importers:
 
   .:
     dependencies:
       '@antelopejs/interface-api':
-        specifier: ~0.4.1
-        version: 0.4.1(patch_hash=e3a00acceff673121716f97a24a70d0b2932dbb4318a22bae4419b921109e0a2)(@antelopejs/interface-core@0.5.6)
+        specifier: ~0.4.2
+        version: 0.4.2(@antelopejs/interface-core@0.5.6)
       '@antelopejs/interface-api-util':
         specifier: ~0.4.0
-        version: 0.4.0(@antelopejs/interface-api@0.4.1(patch_hash=e3a00acceff673121716f97a24a70d0b2932dbb4318a22bae4419b921109e0a2)(@antelopejs/interface-core@0.5.6))(@antelopejs/interface-core@0.5.6)
+        version: 0.4.0(@antelopejs/interface-api@0.4.2(@antelopejs/interface-core@0.5.6))(@antelopejs/interface-core@0.5.6)
       '@antelopejs/interface-core':
         specifier: ~0.5.1
         version: 0.5.6
@@ -90,11 +85,11 @@ importers:
   playground:
     dependencies:
       '@antelopejs/interface-api':
-        specifier: ~0.4.1
-        version: 0.4.1(patch_hash=e3a00acceff673121716f97a24a70d0b2932dbb4318a22bae4419b921109e0a2)(@antelopejs/interface-core@0.5.6)
+        specifier: ~0.4.2
+        version: 0.4.2(@antelopejs/interface-core@0.5.6)
       '@antelopejs/interface-api-util':
         specifier: ~0.4.0
-        version: 0.4.0(@antelopejs/interface-api@0.4.1(patch_hash=e3a00acceff673121716f97a24a70d0b2932dbb4318a22bae4419b921109e0a2)(@antelopejs/interface-core@0.5.6))(@antelopejs/interface-core@0.5.6)
+        version: 0.4.0(@antelopejs/interface-api@0.4.2(@antelopejs/interface-core@0.5.6))(@antelopejs/interface-core@0.5.6)
       '@antelopejs/interface-core':
         specifier: ~0.5.1
         version: 0.5.6
@@ -133,8 +128,8 @@ packages:
       '@antelopejs/interface-api': ~0.4.0
       '@antelopejs/interface-core': ~0.5.1
 
-  '@antelopejs/interface-api@0.4.1':
-    resolution: {integrity: sha512-3qO7KQLG1yozg2iykMBoiKSZhmrMH7fv2dqCbTvr+JmqIGyDcSwL/7TR2EOMTPPjtK7ylJOr2x0geSpM3O6lgw==}
+  '@antelopejs/interface-api@0.4.2':
+    resolution: {integrity: sha512-OkMPpBeGblOM/CP3W47fkHUQinBpotwDmFkbG8zT10PuhfFbBbzyuSUQgxp8418UQMYHHzyAlHQ76yfVSlNCnw==}
     engines: {node: '>=24'}
     peerDependencies:
       '@antelopejs/interface-core': ~0.5.1
@@ -2754,12 +2749,12 @@ snapshots:
     optionalDependencies:
       mocha: 11.8.0
 
-  '@antelopejs/interface-api-util@0.4.0(@antelopejs/interface-api@0.4.1(patch_hash=e3a00acceff673121716f97a24a70d0b2932dbb4318a22bae4419b921109e0a2)(@antelopejs/interface-core@0.5.6))(@antelopejs/interface-core@0.5.6)':
+  '@antelopejs/interface-api-util@0.4.0(@antelopejs/interface-api@0.4.2(@antelopejs/interface-core@0.5.6))(@antelopejs/interface-core@0.5.6)':
     dependencies:
-      '@antelopejs/interface-api': 0.4.1(patch_hash=e3a00acceff673121716f97a24a70d0b2932dbb4318a22bae4419b921109e0a2)(@antelopejs/interface-core@0.5.6)
+      '@antelopejs/interface-api': 0.4.2(@antelopejs/interface-core@0.5.6)
       '@antelopejs/interface-core': 0.5.6
 
-  '@antelopejs/interface-api@0.4.1(patch_hash=e3a00acceff673121716f97a24a70d0b2932dbb4318a22bae4419b921109e0a2)(@antelopejs/interface-core@0.5.6)':
+  '@antelopejs/interface-api@0.4.2(@antelopejs/interface-core@0.5.6)':
     dependencies:
       '@antelopejs/interface-core': 0.5.6
 
