@@ -1,4 +1,6 @@
 import assert from "node:assert";
+import { join } from "node:path";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 
 import { openApiOf } from "./helpers/openapi-command";
 import type { OpenApiDocument, Operation } from "../openapi/open-api";
@@ -275,5 +277,19 @@ describe("antelope-openapi, around a route", () => {
       403: { description: "No branch key", content: PLAIN },
       429: TOO_MANY,
     });
+  });
+});
+
+describe("antelope-openapi, on a module without a main file", () => {
+  it("loads the entry the command names", () => {
+    const module = mkdtempSync(join(__dirname, "no-main-"));
+    const manifest = JSON.stringify({ name: "no-main", version: "1.0.0" });
+    writeFileSync(join(module, "package.json"), manifest);
+    try {
+      const { info } = openApiOf("openapi-routes.js", module);
+      assert.deepEqual(info, { title: "no-main", version: "1.0.0" });
+    } finally {
+      rmSync(module, { recursive: true });
+    }
   });
 });

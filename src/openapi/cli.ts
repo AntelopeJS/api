@@ -19,7 +19,7 @@ const USAGE = `antelope-openapi: write the OpenAPI 3.1 document of a built Antel
 interface Manifest {
   name: string;
   version: string;
-  main: string;
+  main?: string;
 }
 
 interface ApiInterface {
@@ -35,8 +35,7 @@ function isManifest(value: unknown): value is Manifest {
     typeof value.name === "string" &&
     "version" in value &&
     typeof value.version === "string" &&
-    "main" in value &&
-    typeof value.main === "string"
+    (!("main" in value) || typeof value.main === "string")
   );
 }
 
@@ -63,7 +62,7 @@ function readManifest(directory: string): Manifest {
   const path = join(directory, "package.json");
   const manifest: unknown = JSON.parse(readFileSync(path, "utf8"));
   if (!isManifest(manifest)) {
-    throw new Error(`${path} needs a name, a version and a main file`);
+    throw new Error(`${path} needs a name and a version`);
   }
   return manifest;
 }
@@ -84,9 +83,13 @@ function generate(): void {
   }
   const directory = resolve(values.module);
   const { name, version, main } = readManifest(directory);
+  const entry = values.entry ?? main;
+  if (entry === undefined) {
+    throw new Error(`${directory} needs a main file, or --entry`);
+  }
   const load = createRequire(join(directory, "package.json"));
   const loaded = new LoadedCode(load.cache);
-  load(resolve(directory, values.entry ?? main));
+  load(resolve(directory, entry));
   const api: unknown = load("@antelopejs/interface-api");
   if (!isApiInterface(api)) {
     throw new Error(`${directory} loads no @antelopejs/interface-api`);

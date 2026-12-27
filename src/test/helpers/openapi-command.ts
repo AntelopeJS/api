@@ -26,15 +26,15 @@ function isOpenApiDocument(value: unknown): value is OpenApiDocument {
 }
 
 /** Runs the command a module author runs, on one built file of `src/test`. */
-export function openApiOf(entry: string): OpenApiDocument {
+export function openApiOf(entry: string, module = ROOT): OpenApiDocument {
   const directory = mkdtempSync(join(tmpdir(), "openapi-"));
   const out = join(directory, "openapi.json");
   try {
     execFileSync(process.execPath, [
       join(ROOT, "dist", "openapi", "cli.js"),
-      `--module=${ROOT}`,
-      `--entry=${join("dist", "test", entry)}`,
-      `--tsconfig=tsconfig.json`,
+      `--module=${module}`,
+      `--entry=${join(ROOT, "dist", "test", entry)}`,
+      `--tsconfig=${join(ROOT, "tsconfig.json")}`,
       `--out=${out}`,
     ]);
     const document: unknown = JSON.parse(readFileSync(out, "utf8"));
