@@ -21,6 +21,9 @@ const ROUTE_PATH = "/accepted-socket-options";
 const REQUEST = `GET ${ROUTE_PATH} HTTP/1.1\r\nHost: ${TEST_HOST}\r\nConnection: close\r\n\r\n`;
 const KEEP_ALIVE_DELAY_S = 42;
 const HIGH_WATER_MARK = 12345;
+const BURST_SIZE = 1000;
+/** A client whose connection the system dropped tries again after 1 s. */
+const BURST_DEADLINE_MS = 900;
 
 type SocketOptions = Pick<
   HTTPConfig,
@@ -111,6 +114,22 @@ describe("Options of an accepted socket", () => {
   });
 
   after(() => unregisterHandler(ROUTE_ID));
+
+  it("drops no connection of a burst of 1,000 clients", async function () {
+    if (process.platform !== "linux") {
+      this.skip();
+    }
+    const port = await serveWith({});
+    const startedAt = Date.now();
+
+    const clients = await Promise.all(
+      Array.from({ length: BURST_SIZE }, () => connect(port)),
+    );
+
+    const duration = Date.now() - startedAt;
+    clients.forEach((client) => client.destroy());
+    assert.ok(duration < BURST_DEADLINE_MS, `The burst took ${duration} ms`);
+  });
 
   it("turns Nagle's algorithm off by default, as an http server does", async () => {
     const port = await serveWith({});
