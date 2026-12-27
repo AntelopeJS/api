@@ -189,3 +189,15 @@ describe("antelope-openapi, from the code", () => {
     );
   });
 });
+
+describe("antelope-openapi, from what TypeScript erases", () => {
+  it("writes a branded primitive as the primitive, not as its methods", () => {
+    assert.deepEqual(documentOf().components.schemas.Loan, {
+      type: "object",
+      properties: { id: TEXT, days: { type: "number" } },
+      required: ["id", "days"],
+    });
+    const { responses } = operationOf("post", "/loans/ids");
+    assert.deepEqual(responses[200], { description: "OK", content: PLAIN });
+  });
+});

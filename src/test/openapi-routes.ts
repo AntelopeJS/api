@@ -188,3 +188,22 @@ export class ShelfController extends Controller("/shelf") {
   @WebsocketHandler("live")
   live() {}
 }
+
+type LoanId = string & { readonly __brand: "LoanId" };
+
+interface Loan {
+  id: LoanId;
+  days: number & { readonly __brand: "Days" };
+}
+
+export class LoansController extends Controller("/loans") {
+  @Post("")
+  lend(@JSONBody() body: Loan): Loan {
+    return body;
+  }
+
+  @Post("ids")
+  idOf(@JSONBody() body: Loan): LoanId {
+    return body.id;
+  }
+}

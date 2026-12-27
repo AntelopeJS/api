@@ -28,7 +28,7 @@ import {
   UNKNOWN_TYPE,
   type Value,
 } from "./values";
-import { isVacuous } from "./schema-writer";
+import { isVacuous, unbranded } from "./schema-writer";
 
 const HEADERS = ".rawRequest.headers";
 
@@ -543,10 +543,11 @@ export class Tracer {
       );
       return { body: "text", texts };
     }
-    const type =
+    const type = unbranded(
       value?.kind === "typed"
         ? value.type
-        : this.checker.getTypeAtLocation(node);
+        : this.checker.getTypeAtLocation(node),
+    );
     if (type.flags & (UNKNOWN_TYPE | ts.TypeFlags.Undefined)) {
       return { texts: [] };
     }

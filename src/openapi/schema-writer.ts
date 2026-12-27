@@ -18,18 +18,33 @@ const SAYS_NOTHING =
   ts.TypeFlags.Never |
   ts.TypeFlags.NonPrimitive;
 
+const PRIMITIVE =
+  ts.TypeFlags.StringLike |
+  ts.TypeFlags.NumberLike |
+  ts.TypeFlags.BooleanLike |
+  ts.TypeFlags.BigIntLike;
+
 function isObject(type: ts.Type): type is ts.ObjectType {
   return (type.flags & ts.TypeFlags.Object) !== 0;
 }
 
+/** The primitive a branded type, such as `string & { __brand: "Id" }`, is at run time, else the type. */
+export function unbranded(type: ts.Type): ts.Type {
+  const primitive = type.isIntersection()
+    ? type.types.find(({ flags }) => flags & PRIMITIVE)
+    : undefined;
+  return primitive ?? type;
+}
+
 export function membersOf(type: ts.Type): ts.Type[] {
-  return type.isUnion() ? type.types : [type];
+  return (type.isUnion() ? type.types : [type]).map(unbranded);
 }
 
 /** Whether a value of the type is written as an object with its properties. */
 export function isRecordType(type: ts.Type, checker: ts.TypeChecker): boolean {
   return (
     (isObject(type) || type.isIntersection()) &&
+    unbranded(type) === type &&
     !checker.isArrayType(type) &&
     !checker.isTupleType(type) &&
     type.getProperty("toJSON") === undefined
