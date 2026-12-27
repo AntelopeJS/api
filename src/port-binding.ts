@@ -61,7 +61,7 @@ export function buildCandidatePorts(
   const sequentialPorts = Array.from(
     { length: MAX_PORT_FALLBACK_OFFSET + 1 },
     (_, offset) => requestedPort + offset,
-  );
+  ).filter((port) => port <= MAX_PORT);
   return [...sequentialPorts, RANDOM_PORT];
 }
 
