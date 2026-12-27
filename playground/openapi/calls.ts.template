@@ -1,0 +1,120 @@
+import assert from "node:assert";
+
+import { client } from "./client/client.gen";
+import {
+  libraryControllerCreate as create,
+  libraryControllerExport as exportIds,
+  libraryControllerList as list,
+  libraryControllerRead as read,
+  libraryControllerRemove as remove,
+  libraryControllerRename as rename,
+  libraryControllerWhoami as whoami,
+  type Book,
+} from "./client";
+
+client.setConfig({ baseUrl: process.argv[2], auth: "ada" });
+
+let failures = 0;
+
+interface Answer {
+  data?: unknown;
+  error?: unknown;
+  response?: Response;
+}
+
+/** Compares the status and the body with the expected ones, and prints both. */
+function check(call: string, answer: Answer, status: number, body: unknown) {
+  const got = [answer.response?.status, answer.data ?? answer.error];
+  let mark = "ok   ";
+  try {
+    assert.deepStrictEqual(got, [status, body]);
+  } catch {
+    mark = "WRONG";
+    failures += 1;
+  }
+  const text = JSON.stringify(got[1])?.slice(0, 96) ?? "(no body)";
+  console.log(`${mark} ${call}\n        ${got[0]} ${text}`);
+}
+
+const walden: Book = {
+  id: "walden",
+  title: "Walden",
+  genre: "essay",
+  authors: [{ name: "Henry David Thoreau", born: 1817 }],
+  addedAt: "2026-12-24T09:00:00.000Z",
+  sequels: [],
+};
+
+async function callAll(): Promise<void> {
+  const one = await read({ path: { id: "walden" } });
+  check('read({ path: { id: "walden" } })', one, 200, walden);
+  const born: number | undefined = one.data?.authors[0].born;
+  assert.strictEqual(born, 1817);
+
+  const none = await read({ path: { id: "nope" } });
+  check('read({ path: { id: "nope" } })', none, 404, { missing: "nope" });
+  const missing: string | undefined = none.error?.missing;
+  assert.strictEqual(missing, "nope");
+
+  const essays = await list({
+    query: { genre: "essay", author: ["Henry David Thoreau", "Montaigne"] },
+  });
+  check('list({ query: { genre: "essay", author: [2 names] } })', essays, 200, {
+    total: 1,
+    books: [walden],
+  });
+
+  const emma = {
+    title: "Emma",
+    genre: "novel" as const,
+    authors: [{ name: "Jane Austen" }],
+  };
+  const created = { ...emma, id: "emma", addedAt: walden.addedAt, sequels: [] };
+  check("create({ body: emma })", await create({ body: emma }), 200, created);
+
+  const path = { id: "emma" };
+  check(
+    'rename({ path, body: { title: "Emma, revised" } })',
+    await rename({ path, body: { title: "Emma, revised" } }),
+    200,
+    { ...created, title: "Emma, revised" },
+  );
+  check(
+    'rename({ path, body: { title: "" } })',
+    await rename({ path, body: { title: "" } }),
+    400,
+    "The title must be a text",
+  );
+
+  check(
+    'whoami({ headers: { "x-branch": "north" } })',
+    await whoami({ headers: { "x-branch": "north" } }),
+    200,
+    { name: "ada", branch: "north" },
+  );
+  check('whoami({ auth: "" })', await whoami({ auth: "" }), 401, "Sign in first");
+  check(
+    'remove({ path, auth: "bob" })',
+    await remove({ path, auth: "bob" }),
+    403,
+    "Only the owner removes a book",
+  );
+  check("remove({ path })", await remove({ path }), 204, "");
+
+  check("exportIds()", await exportIds({ parseAs: "text" }), 200, "dune\nwalden\n");
+
+  // @ts-expect-error the document gives the genres, and "poem" is not one
+  void (() => create({ body: { ...emma, genre: "poem" } }));
+  // @ts-expect-error the document says that a new book has authors
+  void (() => create({ body: { title: "Emma", genre: "novel" } }));
+  // @ts-expect-error the code compares the title with a text
+  void (() => rename({ path, body: { title: 1 } }));
+  // @ts-expect-error a book has no pages
+  void one.data?.pages;
+  // @ts-expect-error the 404 answer has no message
+  void none.error?.message;
+}
+
+void callAll().then(() => {
+  process.exitCode = failures === 0 ? 0 : 1;
+});
