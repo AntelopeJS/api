@@ -12,6 +12,9 @@ import type {
   SocketProtocol,
 } from "./server-config";
 
+/** How long the rest of a body nobody reads any more may take to arrive. */
+const ABANDONED_BODY_GRACE_MS = 5000;
+
 interface ConfigByProtocol {
   http: HTTPConfig;
   https: HTTPSConfig;
@@ -106,12 +109,48 @@ function endConnectionsOnceClosed(server: net.Server): void {
   });
 }
 
+/** Whether the body of `req` was paused by a reader that has left. */
+function isAbandoned(req: http.IncomingMessage): boolean {
+  return (
+    req.isPaused() &&
+    req.listenerCount("data") === 0 &&
+    req.listenerCount("readable") === 0
+  );
+}
+
+/**
+ * Discards what is left of a request body nobody reads any more once its
+ * response is sent, such as an upload `ReadBody` refused with 413 and paused,
+ * so the next request of the connection is read. Node does so only for a body
+ * no one started to read. A body still incomplete after
+ * `ABANDONED_BODY_GRACE_MS` closes its connection.
+ */
+function discardAbandonedBodies(server: net.Server): void {
+  server.on(
+    "request",
+    (req: http.IncomingMessage, res: http.ServerResponse) => {
+      res.once("finish", () => {
+        if (req.complete || !isAbandoned(req)) {
+          return;
+        }
+        req.resume();
+        const cutOff = setTimeout(
+          () => req.destroy(),
+          ABANDONED_BODY_GRACE_MS,
+        ).unref();
+        req.once("close", () => clearTimeout(cutOff));
+      });
+    },
+  );
+}
+
 function attachServerListeners(
   server: net.Server,
   protocol: ServerProtocol,
   socketProtocol: SocketProtocol,
 ): void {
   endConnectionsOnceClosed(server);
+  discardAbandonedBodies(server);
   server.on(
     "request",
     (req: http.IncomingMessage, res: http.ServerResponse) =>
