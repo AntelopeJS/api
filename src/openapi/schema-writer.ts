@@ -100,7 +100,7 @@ export class SchemaWriter {
     const components = new Map<string, string>();
     const held = isJsonObject(definitions) ? Object.entries(definitions) : [];
     for (const [name] of held) {
-      const component = this.freeName(name.replace(/[^\w.-]/g, "_"));
+      const component = this.freeName(name);
       this.schemas[component] = {};
       components.set(referenceTo(name), COMPONENTS + component);
     }
@@ -227,7 +227,9 @@ export class SchemaWriter {
     return name;
   }
 
-  private freeName(name: string): string {
+  /** A component name no schema has yet, made of the characters OpenAPI allows. */
+  private freeName(wanted: string): string {
+    const name = wanted.replace(/[^\w.-]/g, "_");
     let free = name;
     for (
       let count = 2;

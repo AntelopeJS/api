@@ -211,3 +211,11 @@ describe("antelope-openapi, from what TypeScript erases", () => {
     assert.deepEqual(requestBody?.content, json(componentOf("Folder")));
   });
 });
+
+describe("antelope-openapi, from names and patterns", () => {
+  it("names a component with the characters OpenAPI allows", () => {
+    assert.deepEqual(operationOf("get", "/loans/receipt").responses, {
+      200: { description: "OK", content: json(componentOf("Receipt_")) },
+    });
+  });
+});
