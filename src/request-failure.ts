@@ -94,6 +94,30 @@ export function abandonStream(response: HTTPResult): void {
 }
 
 /**
+ * Destroys the stream body of `response` when `res` closes before the whole
+ * body reached it, or at once when `res` is already closed, so the producer of
+ * the body stops when its client leaves.
+ */
+export function destroyStreamOnClose(
+  response: HTTPResult,
+  res: ServerResponse,
+): void {
+  if (!response.isStream()) {
+    return;
+  }
+  const body = writeStreamOf(response);
+  if (res.destroyed) {
+    body.destroy();
+    return;
+  }
+  res.once("close", () => {
+    if (!res.writableEnded) {
+      body.destroy();
+    }
+  });
+}
+
+/**
  * Waits for the handling of an upgrade request. When it fails, ends `res`
  * through {@link failResponse}, and closes `socket` when no answer holds it,
  * such as after the upgrade. Never rejects.

@@ -57,6 +57,7 @@ function sendNegotiated(
     return sendGzip(isHeadRequest, response, res);
   }
   failure.failOnStreamError(response, res);
+  failure.destroyStreamOnClose(response, res);
   handleResult(isHeadRequest, response, res);
 }
 
