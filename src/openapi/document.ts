@@ -43,6 +43,14 @@ function handlerName({ controller, callback }: RouteHandler): string {
   return `${controller.name || "Controller"}.${callback.name || "anonymous"}`;
 }
 
+/** The location as the server matches it: one slash before each segment, and none after the last. */
+function pathOf(location: string): string {
+  return `/${location
+    .split("/")
+    .filter((part) => part)
+    .join("/")}`;
+}
+
 /** Why no OpenAPI path can stand for the location, or undefined when one can. */
 function undescribableLocation(location: string): string | undefined {
   if (location.includes("::")) {
@@ -132,10 +140,11 @@ export class DocumentWriter {
       this.leaveOut(handler, reason);
       return;
     }
-    const template = location.replace(LOCATION_PARAMETER, "{}");
+    const matched = pathOf(location);
+    const template = matched.replace(LOCATION_PARAMETER, "{}");
     const path =
       this.pathsByTemplate.get(template) ??
-      location.replace(LOCATION_PARAMETER, "{$1}");
+      matched.replace(LOCATION_PARAMETER, "{$1}");
     this.pathsByTemplate.set(template, path);
     this.paths[path] ??= {};
     this.paths[path][method] ??= this.describe(handler, path);

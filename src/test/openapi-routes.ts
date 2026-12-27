@@ -289,3 +289,11 @@ export class LoansController extends Controller("/loans") {
     return member;
   }
 }
+
+/** Writes its slashes as the server accepts them and OpenAPI does not. */
+export class SlashController extends Controller("slashes/") {
+  @Get("/last/")
+  last(): string {
+    return "last";
+  }
+}

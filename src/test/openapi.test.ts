@@ -246,3 +246,11 @@ describe("antelope-openapi, from names and patterns", () => {
     assert.deepEqual(security, [{ authorization: [] }]);
   });
 });
+
+describe("antelope-openapi, around a route", () => {
+  it("starts every path with one slash, as the server matches it", () => {
+    for (const path of Object.keys(documentOf().paths)) {
+      assert.match(path, /^(?:\/[^/]+)+$/);
+    }
+  });
+});
