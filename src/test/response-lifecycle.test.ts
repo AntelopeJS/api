@@ -251,6 +251,22 @@ function responseOutcomeCases(): void {
   });
 }
 
+function replacedStreamCases(): void {
+  it("answers with the result a handler returns after it opened a stream", async () => {
+    const path = `${ROUTE_ROOT}/refused-stream`;
+    register("handler", path, ({ response }) => {
+      const stream = response.getWriteStream("text/csv");
+      setImmediate(() => stream.destroy(new Error("source failed")));
+      return new HTTPResult(404, "No such export");
+    });
+
+    const { status, headers, body } = await request(port, path);
+    assert.deepEqual([status, body], [404, "No such export"]);
+    assert.equal(headers["content-type"], "text/plain");
+    assert.equal((await request(port, path)).status, 404);
+  });
+}
+
 describe("HTTP response lifecycle", () => {
   before(async () => {
     server = http.createServer(
@@ -268,4 +284,5 @@ describe("HTTP response lifecycle", () => {
 
   headerCases();
   responseOutcomeCases();
+  replacedStreamCases();
 });

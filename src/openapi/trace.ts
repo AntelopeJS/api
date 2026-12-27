@@ -5,6 +5,7 @@ import {
   bareExpression,
   type FunctionNode,
   isAccess,
+  parametersOf,
   propertyOf,
   rethrows,
   type SourceCode,
@@ -28,7 +29,7 @@ import {
   UNKNOWN_TYPE,
   type Value,
 } from "./values";
-import { isVacuous } from "./schema-writer";
+import { isVacuous, unbranded } from "./schema-writer";
 
 const HEADERS = ".rawRequest.headers";
 
@@ -115,7 +116,7 @@ export class Tracer {
         isThrown: false,
         hasBody: holdsBody(bound),
       };
-      node.parameters.forEach((parameter, index) =>
+      parametersOf(node).forEach((parameter, index) =>
         this.readPattern(parameter.name, args[index], at),
       );
       this.read(node.body, at);
@@ -248,6 +249,8 @@ export class Tracer {
       } else if (value?.kind === "body") {
         this.addType(`${value.path}.${name}`, element.name, at);
       }
+      const held = this.evaluator.member(value, name, at.depth);
+      this.readPattern(element.name, held, at);
     }
   }
 
@@ -457,7 +460,7 @@ export class Tracer {
   private readCallback(value: Value | undefined, at: Reading): void {
     const callback = this.evaluator.asFunction(value);
     if (callback) {
-      const unknown = callback.node.parameters.map(() => undefined);
+      const unknown = parametersOf(callback.node).map(() => undefined);
       addFacts(at.facts, this.trace(callback, unknown, at.depth + 1));
     }
   }
@@ -543,10 +546,11 @@ export class Tracer {
       );
       return { body: "text", texts };
     }
-    const type =
+    const type = unbranded(
       value?.kind === "typed"
         ? value.type
-        : this.checker.getTypeAtLocation(node);
+        : this.checker.getTypeAtLocation(node),
+    );
     if (type.flags & (UNKNOWN_TYPE | ts.TypeFlags.Undefined)) {
       return { texts: [] };
     }

@@ -84,6 +84,16 @@ export function failOnStreamError(
 }
 
 /**
+ * Lets the stream body of a `response` that is not sent fail unheard: its
+ * producer may still end it with an error, which nobody else listens for.
+ */
+export function abandonStream(response: HTTPResult): void {
+  if (response.isStream()) {
+    writeStreamOf(response).on("error", () => undefined);
+  }
+}
+
+/**
  * Waits for the handling of an upgrade request. When it fails, ends `res`
  * through {@link failResponse}, and closes `socket` when no answer holds it,
  * such as after the upgrade. Never rejects.

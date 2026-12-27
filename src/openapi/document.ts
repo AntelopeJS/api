@@ -8,7 +8,7 @@ import { AnswerWriter } from "./answers";
 import { BodyWriter } from "./body-writer";
 import type { Schema } from "./json-schema";
 import type { LoadedCode } from "./loaded-code";
-import type { SourceCode } from "./source-code";
+import { parametersOf, type SourceCode } from "./source-code";
 import { type ReadRoute, RouteReader } from "./route-reader";
 import { isVacuous, membersOf, NOTHING, SchemaWriter } from "./schema-writer";
 import {
@@ -41,6 +41,14 @@ function isCredential({ in: place, name }: OpenApiParameter): boolean {
 
 function handlerName({ controller, callback }: RouteHandler): string {
   return `${controller.name || "Controller"}.${callback.name || "anonymous"}`;
+}
+
+/** The location as the server matches it: one slash before each segment, and none after the last. */
+function pathOf(location: string): string {
+  return `/${location
+    .split("/")
+    .filter((part) => part)
+    .join("/")}`;
 }
 
 /** Why no OpenAPI path can stand for the location, or undefined when one can. */
@@ -132,10 +140,11 @@ export class DocumentWriter {
       this.leaveOut(handler, reason);
       return;
     }
-    const template = location.replace(LOCATION_PARAMETER, "{}");
+    const matched = pathOf(location);
+    const template = matched.replace(LOCATION_PARAMETER, "{}");
     const path =
       this.pathsByTemplate.get(template) ??
-      location.replace(LOCATION_PARAMETER, "{$1}");
+      matched.replace(LOCATION_PARAMETER, "{$1}");
     this.pathsByTemplate.set(template, path);
     this.paths[path] ??= {};
     this.paths[path][method] ??= this.describe(handler, path);
@@ -243,7 +252,7 @@ export class DocumentWriter {
         parameter.source.contentType === JSON_TYPE &&
         parameter.modifiers.length === 0,
     );
-    const declaration = callback?.node.parameters[index];
+    const declaration = callback && parametersOf(callback.node)[index];
     const declared = declaration && this.checker.getTypeAtLocation(declaration);
     return declared && !isVacuous(declared, this.checker)
       ? declared

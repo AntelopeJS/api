@@ -40,6 +40,9 @@ interface SchemaSource {
 
 const DEFINITIONS = "#/$defs/";
 
+/** How a schema refers to itself as a whole. */
+export const ROOT_REFERENCE = "#";
+
 export const COMPONENTS = "#/components/schemas/";
 
 function isSchemaSource(value: LiveObject): value is SchemaSource {
@@ -69,6 +72,17 @@ function isText(value: Json): value is string {
 
 export function isJsonObject(value: Json): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Whether the schema, or one inside it, refers to the whole schema. */
+export function refersToRoot(value: Json): boolean {
+  if (Array.isArray(value)) {
+    return value.some(refersToRoot);
+  }
+  return (
+    isJsonObject(value) &&
+    (value.$ref === ROOT_REFERENCE || Object.values(value).some(refersToRoot))
+  );
 }
 
 /** What the validator accepts, as the JSON Schema it writes of itself, or undefined when it writes none. */

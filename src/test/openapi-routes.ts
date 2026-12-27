@@ -11,6 +11,7 @@ import {
   MultiParameter,
   Parameter,
   Post,
+  Prefix,
   Put,
   type QueryValue,
   type RequestContext,
@@ -187,4 +188,137 @@ export class ShelfController extends Controller("/shelf") {
 
   @WebsocketHandler("live")
   live() {}
+}
+
+type LoanId = string & { readonly __brand: "LoanId" };
+
+interface Loan {
+  id: LoanId;
+  days: number & { readonly __brand: "Days" };
+  onReturn?: () => void;
+}
+
+interface Receipt$ {
+  total: number;
+}
+
+interface Folder {
+  name: string;
+}
+
+/** What it does with a loan, by a name that is no identifier. */
+const LOAN_ACTIONS = {
+  renew: () => "renewed",
+  "give-back": () => {
+    throw new HTTPResult(409, "Already given back");
+  },
+};
+
+/** A Standard Schema validator that writes itself as `#` where it recurs, as Zod does. */
+const FOLDER = {
+  "~standard": {
+    jsonSchema: {
+      input: () => ({
+        type: "object",
+        properties: {
+          name: { type: "string" },
+          folders: { type: "array", items: { $ref: "#" } },
+        },
+      }),
+    },
+  },
+  parse: <T>(value: T): T => value,
+};
+
+/** Reads the credential through one nested pattern. */
+const Member = MakeParameterDecorator((target, key, index) =>
+  SetParameterProvider(
+    target,
+    key,
+    index,
+    ({
+      rawRequest: {
+        headers: { authorization },
+      },
+    }) => {
+      assert(authorization, 401, "Members only");
+      return authorization;
+    },
+  ),
+);
+
+export class LoansController extends Controller("/loans") {
+  @Post("")
+  lend(@JSONBody() body: Loan): Loan {
+    return body;
+  }
+
+  @Post("ids")
+  idOf(@JSONBody() body: Loan): LoanId {
+    return body.id;
+  }
+
+  @Get("receipt")
+  receipt(): Receipt$ {
+    return { total: 0 };
+  }
+
+  @Post("folders")
+  folder(@JSONBody() body: unknown): string {
+    FOLDER.parse(body);
+    return "kept";
+  }
+
+  @Post("actions")
+  act(@JSONBody() body: { action: keyof typeof LOAN_ACTIONS }): string {
+    return LOAN_ACTIONS[body.action]();
+  }
+
+  @Post("notes")
+  note(this: LoansController, @JSONBody() body: Folder): string {
+    return body.name;
+  }
+
+  @Get("locale")
+  locale(@Context() context: RequestContext): string {
+    const { "x-locale": locale } = context.rawRequest.headers;
+    return String(locale);
+  }
+
+  @Get("member")
+  member(@Member() member: string): string {
+    return member;
+  }
+}
+
+export class BranchesController extends Controller("/branches") {
+  @Prefix("any", ":branch")
+  open(@Parameter("x-branch-key", "header") key: string | undefined): void {
+    assert(key, 403, "No branch key");
+  }
+
+  @Prefix("*", "")
+  limit(): void {
+    if (isClosed) {
+      throw new HTTPResult(429, "Too many requests");
+    }
+  }
+
+  @Get("")
+  all(): string {
+    return "all";
+  }
+
+  @Get(":branch/loans")
+  loans(): string {
+    return "loans";
+  }
+}
+
+/** Writes its slashes as the server accepts them and OpenAPI does not. */
+export class SlashController extends Controller("slashes/") {
+  @Get("/last/")
+  last(): string {
+    return "last";
+  }
 }

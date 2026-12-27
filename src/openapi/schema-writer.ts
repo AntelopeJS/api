@@ -6,8 +6,13 @@ import {
   isJsonObject,
   type JsonObject,
   referenceTo,
+  refersToRoot,
+  ROOT_REFERENCE,
   type Schema,
 } from "./json-schema";
+
+/** The component of a validator that contains itself. */
+const ROOT_COMPONENT = "Body";
 
 /** The flags of what `JSON.stringify` leaves out. */
 export const NOTHING = ts.TypeFlags.Undefined | ts.TypeFlags.Void;
@@ -18,18 +23,33 @@ const SAYS_NOTHING =
   ts.TypeFlags.Never |
   ts.TypeFlags.NonPrimitive;
 
+const PRIMITIVE =
+  ts.TypeFlags.StringLike |
+  ts.TypeFlags.NumberLike |
+  ts.TypeFlags.BooleanLike |
+  ts.TypeFlags.BigIntLike;
+
 function isObject(type: ts.Type): type is ts.ObjectType {
   return (type.flags & ts.TypeFlags.Object) !== 0;
 }
 
+/** The primitive a branded type, such as `string & { __brand: "Id" }`, is at run time, else the type. */
+export function unbranded(type: ts.Type): ts.Type {
+  const primitive = type.isIntersection()
+    ? type.types.find(({ flags }) => flags & PRIMITIVE)
+    : undefined;
+  return primitive ?? type;
+}
+
 export function membersOf(type: ts.Type): ts.Type[] {
-  return type.isUnion() ? type.types : [type];
+  return (type.isUnion() ? type.types : [type]).map(unbranded);
 }
 
 /** Whether a value of the type is written as an object with its properties. */
 export function isRecordType(type: ts.Type, checker: ts.TypeChecker): boolean {
   return (
     (isObject(type) || type.isIntersection()) &&
+    unbranded(type) === type &&
     !checker.isArrayType(type) &&
     !checker.isTupleType(type) &&
     type.getProperty("toJSON") === undefined
@@ -84,8 +104,14 @@ export class SchemaWriter {
   }: JsonObject): Schema {
     const components = new Map<string, string>();
     const held = isJsonObject(definitions) ? Object.entries(definitions) : [];
+    const isRecursive = refersToRoot(schema) || refersToRoot(definitions);
+    const root = isRecursive ? this.freeName(ROOT_COMPONENT) : undefined;
+    if (root !== undefined) {
+      this.schemas[root] = {};
+      components.set(ROOT_REFERENCE, COMPONENTS + root);
+    }
     for (const [name] of held) {
-      const component = this.freeName(name.replace(/[^\w.-]/g, "_"));
+      const component = this.freeName(name);
       this.schemas[component] = {};
       components.set(referenceTo(name), COMPONENTS + component);
     }
@@ -98,7 +124,12 @@ export class SchemaWriter {
         );
       }
     }
-    return adoptSchema(schema, components);
+    const adopted = adoptSchema(schema, components);
+    if (root === undefined) {
+      return adopted;
+    }
+    this.schemas[root] = adopted;
+    return { $ref: COMPONENTS + root };
   }
 
   /** The schema of a value of any of the types, `undefined` left out. */
@@ -212,7 +243,9 @@ export class SchemaWriter {
     return name;
   }
 
-  private freeName(name: string): string {
+  /** A component name no schema has yet, made of the characters OpenAPI allows. */
+  private freeName(wanted: string): string {
+    const name = wanted.replace(/[^\w.-]/g, "_");
     let free = name;
     for (
       let count = 2;
@@ -230,7 +263,9 @@ export class SchemaWriter {
     for (const property of this.checker.getPropertiesOfType(type)) {
       const value = this.checker.getTypeOfSymbol(property);
       const isSymbolKeyed = property.escapedName.toString().startsWith("__@");
-      if (isSymbolKeyed || value.getCallSignatures().length > 0) {
+      const isFunction =
+        this.checker.getNonNullableType(value).getCallSignatures().length > 0;
+      if (isSymbolKeyed || isFunction) {
         continue;
       }
       properties[property.name] = this.write(value);

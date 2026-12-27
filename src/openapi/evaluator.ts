@@ -21,8 +21,10 @@ import {
   isInFunction,
   isReassignable,
   isWithin,
+  parametersOf,
   propertyOf,
   type SourceCode,
+  textOfName,
 } from "./source-code";
 import {
   ABSENT,
@@ -190,7 +192,7 @@ export class Evaluator {
   /** The scope of a function called with the arguments. */
   bind(node: FunctionNode, args: Arguments, scope: Scope): Scope {
     const bound = new Map(scope);
-    node.parameters.forEach((parameter, index) => {
+    parametersOf(node).forEach((parameter, index) => {
       if (!parameter.dotDotDotToken) {
         const isLeftOut = index >= args.length && !parameter.initializer;
         this.bindName(parameter, isLeftOut ? ABSENT : args[index], bound);
@@ -240,7 +242,7 @@ export class Evaluator {
     }
     const keys = value.node.properties.map((property) =>
       property.name && !ts.isComputedPropertyName(property.name)
-        ? property.name.getText()
+        ? textOfName(property.name)
         : undefined,
     );
     const known = keys.filter((key): key is string => key !== undefined);
@@ -354,7 +356,7 @@ export class Evaluator {
         if (found?.kind !== "absent") {
           return found;
         }
-      } else if (property.name?.getText() === name) {
+      } else if (property.name && textOfName(property.name) === name) {
         return this.valueOfProperty(property, scope, depth + 1);
       }
     }

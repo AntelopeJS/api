@@ -1,4 +1,6 @@
 import assert from "node:assert";
+import { join } from "node:path";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 
 import { openApiOf } from "./helpers/openapi-command";
 import type { OpenApiDocument, Operation } from "../openapi/open-api";
@@ -16,6 +18,8 @@ const LOCALE = {
 };
 
 const TOO_LARGE = { description: "Payload Too Large", content: PLAIN };
+
+const TOO_MANY = { description: "Too many requests", content: PLAIN };
 
 const SIGN_IN = { description: "Sign in first", content: PLAIN };
 
@@ -187,5 +191,105 @@ describe("antelope-openapi, from the code", () => {
         ["/shelf/live", "websocket route"],
       ],
     );
+  });
+});
+
+describe("antelope-openapi, from what TypeScript erases", () => {
+  it("writes a branded primitive as the primitive, not as its methods", () => {
+    assert.deepEqual(documentOf().components.schemas.Loan, {
+      type: "object",
+      properties: { id: TEXT, days: { type: "number" } },
+      required: ["id", "days"],
+    });
+    const { responses } = operationOf("post", "/loans/ids");
+    assert.deepEqual(responses[200], { description: "OK", content: PLAIN });
+  });
+
+  it("leaves out an optional function, which JSON does not hold", () => {
+    const { properties } = documentOf().components.schemas.Loan;
+    assert.equal(properties?.onReturn, undefined);
+  });
+
+  it("skips a this parameter when it types the body", () => {
+    const { requestBody } = operationOf("post", "/loans/notes");
+    assert.deepEqual(requestBody?.content, json(componentOf("Folder")));
+  });
+});
+
+describe("antelope-openapi, from names and patterns", () => {
+  it("names a component with the characters OpenAPI allows", () => {
+    assert.deepEqual(operationOf("get", "/loans/receipt").responses, {
+      200: { description: "OK", content: json(componentOf("Receipt_")) },
+    });
+  });
+
+  it("points a validator that contains itself at its component, not at the document", () => {
+    const { requestBody } = operationOf("post", "/loans/folders");
+    assert.deepEqual(requestBody?.content, json(componentOf("Body")));
+    assert.deepEqual(documentOf().components.schemas.Body, {
+      type: "object",
+      properties: {
+        name: TEXT,
+        folders: { type: "array", items: componentOf("Body") },
+      },
+    });
+  });
+
+  it("reads a quoted name without its quotes", () => {
+    const { parameters } = operationOf("get", "/loans/locale");
+    assert.deepEqual(parameters, [LOCALE]);
+    const { responses } = operationOf("post", "/loans/actions");
+    assert.deepEqual(responses[409], {
+      description: "Already given back",
+      content: PLAIN,
+    });
+  });
+
+  it("follows a nested pattern to the header it reads", () => {
+    const { security } = operationOf("get", "/loans/member");
+    assert.deepEqual(security, [{ authorization: [] }]);
+  });
+});
+
+describe("antelope-openapi, around a route", () => {
+  it("starts every path with one slash, as the server matches it", () => {
+    for (const path of Object.keys(documentOf().paths)) {
+      assert.match(path, /^(?:\/[^/]+)+$/);
+    }
+  });
+
+  it("gives a route the prefixes that run before it, and no longer one", () => {
+    const { responses } = operationOf("get", "/branches");
+    assert.deepEqual(responses, {
+      200: { description: "OK", content: PLAIN },
+      429: TOO_MANY,
+    });
+  });
+
+  it("describes what a prefix declares that it reads", () => {
+    const loans = operationOf("get", "/branches/{branch}/loans");
+    assert.deepEqual(loans.parameters, [
+      pathParameter("branch"),
+      { ...LOCALE, name: "x-branch-key" },
+    ]);
+    assert.deepEqual(loans.responses, {
+      200: { description: "OK", content: PLAIN },
+      403: { description: "No branch key", content: PLAIN },
+      429: TOO_MANY,
+    });
+  });
+});
+
+describe("antelope-openapi, on a module without a main file", () => {
+  it("loads the entry the command names", () => {
+    const module = mkdtempSync(join(__dirname, "no-main-"));
+    const manifest = JSON.stringify({ name: "no-main", version: "1.0.0" });
+    writeFileSync(join(module, "package.json"), manifest);
+    try {
+      const { info } = openApiOf("openapi-routes.js", module);
+      assert.deepEqual(info, { title: "no-main", version: "1.0.0" });
+    } finally {
+      rmSync(module, { recursive: true });
+    }
   });
 });
