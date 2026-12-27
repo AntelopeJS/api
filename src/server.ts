@@ -132,6 +132,30 @@ function cloneResponse(response: HTTPResult) {
   return snapshot;
 }
 
+function decodeParameter(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+/**
+ * Decodes the parameters of a match in place. Matching reads the segments as
+ * sent, so an encoded `/` stays inside its parameter. A malformed escape
+ * leaves its value as sent.
+ */
+function decodeParameters(
+  parameters: HandlerResult["parameters"],
+): HandlerResult["parameters"] {
+  for (const [name, value] of Object.entries(parameters)) {
+    if (value.includes("%")) {
+      parameters[name] = decodeParameter(value);
+    }
+  }
+  return parameters;
+}
+
 function executeHandler(
   handler: HandlerResult | RouteCallback,
   requestContext: RequestContext,
@@ -139,7 +163,7 @@ function executeHandler(
   if (isRouteCallback(handler)) {
     return handler(requestContext);
   }
-  requestContext.routeParameters = handler.parameters;
+  requestContext.routeParameters = decodeParameters(handler.parameters);
   return handler.handler(requestContext);
 }
 
@@ -153,7 +177,7 @@ function executePriorityHandlers(
   }
   for (let index = startIndex; index < handlers.length; index += 1) {
     const { handler, parameters } = handlers[index];
-    requestContext.routeParameters = parameters;
+    requestContext.routeParameters = decodeParameters(parameters);
     const result = handler(requestContext);
     const pending = pendingOf(result);
     if (pending) {
@@ -196,7 +220,7 @@ function runMonitors(
   }
   for (let index = startIndex; index < monitors.length; index += 1) {
     const { handler, parameters } = monitors[index];
-    monitorContext.routeParameters = parameters;
+    monitorContext.routeParameters = decodeParameters(parameters);
     try {
       const result = handler(monitorContext);
       const pending = pendingOf(result);
