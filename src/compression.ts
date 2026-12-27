@@ -1,5 +1,4 @@
 import { gzip, gzipSync } from "node:zlib";
-import { promisify } from "node:util";
 import { buffer } from "node:stream/consumers";
 import type { HTTPResult } from "@antelopejs/interface-api";
 import type { OutgoingHttpHeaders, ServerResponse } from "node:http";
@@ -23,7 +22,15 @@ const UNCOMPRESSED_STATUSES = new Set([
   LOGGED_ERROR_STATUS,
 ]);
 
-const gzipAsync = promisify(gzip);
+/** How long the thread pool may complete no compression before it counts as stalled. */
+const STALL_MS = 25;
+/** What the pool compresses in a millisecond at the very least, for a large body to get its time. */
+const MIN_POOL_BYTES_PER_MS = 20_000;
+
+/** The compressions the thread pool has completed. */
+let completedCount = 0;
+/** `completedCount` when the pool last stalled: the pool is stalled until the count moves on. */
+let stalledAtCount: number | undefined;
 
 function ownHeaderName(response: HTTPResult, name: string): string | undefined {
   return Object.keys(response.peekHeaders() ?? {}).find(
@@ -178,10 +185,67 @@ function snapshotGzipHeaders(
   return headers;
 }
 
+/**
+ * Runs `callback` once the completions that have already reached this process
+ * are handled: after a busy event loop, a timer fires before them.
+ */
+function afterArrivedCompletions(callback: () => void): void {
+  setImmediate(callback);
+}
+
+/**
+ * Compresses `body` on the thread pool, and takes over on the main thread
+ * once the pool has stalled. Its few threads also serve the file reads, DNS
+ * lookups and password hashes of every module, and a compression queued behind
+ * slow ones would hold its answer for as long. The compression left in the
+ * queue tells when the pool moves again.
+ */
+function compressOnPool(
+  body: string | Buffer,
+  byteLength: number,
+): Promise<Buffer> {
+  const patienceMs = STALL_MS + byteLength / MIN_POOL_BYTES_PER_MS;
+  return new Promise((resolve, reject) => {
+    let isCompleted = false;
+    let watch: NodeJS.Timeout;
+    const watchForStall = () => {
+      const seenCount = completedCount;
+      const takeOverIfStalled = () => {
+        if (isCompleted) {
+          return;
+        }
+        if (completedCount !== seenCount) {
+          watchForStall();
+          return;
+        }
+        stalledAtCount = completedCount;
+        resolve(gzipSync(body, GZIP_OPTIONS));
+      };
+      watch = setTimeout(
+        () => afterArrivedCompletions(takeOverIfStalled),
+        patienceMs,
+      );
+    };
+    watchForStall();
+    gzip(body, GZIP_OPTIONS, (error, compressed) => {
+      isCompleted = true;
+      completedCount += 1;
+      clearTimeout(watch);
+      if (error) {
+        reject(error);
+        return;
+      }
+      resolve(compressed);
+    });
+  });
+}
+
 function compress(body: string | Buffer): Awaitable<Buffer> {
-  return Buffer.byteLength(body) <= MAX_MAIN_THREAD_GZIP_BYTES
+  const byteLength = Buffer.byteLength(body);
+  return byteLength <= MAX_MAIN_THREAD_GZIP_BYTES ||
+    stalledAtCount === completedCount
     ? gzipSync(body, GZIP_OPTIONS)
-    : gzipAsync(body, GZIP_OPTIONS);
+    : compressOnPool(body, byteLength);
 }
 
 export async function sendGzip(
