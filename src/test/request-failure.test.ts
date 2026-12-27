@@ -96,6 +96,34 @@ function unsendable(status: number): HTTPResult {
   return result;
 }
 
+function registerStreams(): void {
+  register("request-failure-stream", "handler", "/failure/stream", () => {
+    const result = new HTTPResult();
+    const body = result.getWriteStream("text/plain");
+    body.write("partial");
+    setTimeout(() => body.destroy(new Error("source failed")), 20);
+    return result;
+  });
+  register("request-failure-cut", "handler", "/failure/cut", () => {
+    const result = new HTTPResult();
+    const body = result.getWriteStream("text/plain");
+    body.write("partial");
+    setTimeout(() => body.destroy(), 20);
+    return result;
+  });
+  register(
+    "request-failure-cut-early",
+    "handler",
+    "/failure/cut-early",
+    async () => {
+      const result = new HTTPResult();
+      result.getWriteStream("text/plain").destroy();
+      await new Promise(setImmediate);
+      return result;
+    },
+  );
+}
+
 describe("Requests the server cannot answer as asked", () => {
   let server: net.Server;
   let port: number;
@@ -111,13 +139,7 @@ describe("Requests the server cannot answer as asked", () => {
     register("request-failure-header", "handler", "/failure/header", () =>
       unsendable(302),
     );
-    register("request-failure-stream", "handler", "/failure/stream", () => {
-      const result = new HTTPResult();
-      const body = result.getWriteStream("text/plain");
-      body.write("partial");
-      setTimeout(() => body.destroy(new Error("source failed")), 20);
-      return result;
-    });
+    registerStreams();
     register("request-failure-socket-prefix", "prefix", "/failure/socket", () =>
       unsendable(403),
     );
@@ -173,6 +195,19 @@ describe("Requests the server cannot answer as asked", () => {
     );
   });
 
+  it("answers a request that offers another protocol as if it offered none", async () => {
+    const answer = await exchange(port, [
+      "GET /failure/ok HTTP/1.1",
+      `Host: ${TEST_HOST}`,
+      "Upgrade: h2c",
+      "Connection: Upgrade, HTTP2-Settings",
+      "HTTP2-Settings: AAMAAABkAAQAAP__",
+    ]);
+
+    assert.match(answer, /^HTTP\/1\.1 200 OK\r\n/);
+    assert.ok(answer.endsWith("\r\n\r\nok"));
+  });
+
   it("answers a plain 500 without the headers it could not send", async () => {
     const answer = await exchange(port, [
       "GET /failure/header HTTP/1.1",
@@ -204,5 +239,15 @@ describe("Requests the server cannot answer as asked", () => {
     assert.match(body, /partial/);
     assert.equal(ended, false);
     assert.equal(logged.callCount, 1);
+  });
+
+  it("closes the connection when a stream body is destroyed before its end", async () => {
+    for (const path of ["/failure/cut", "/failure/cut-early"]) {
+      logged.resetHistory();
+      const [, ended] = await readStream(port, path);
+
+      assert.equal(ended, false, path);
+      assert.equal(logged.callCount, 1, path);
+    }
   });
 });

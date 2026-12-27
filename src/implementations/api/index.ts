@@ -58,15 +58,19 @@ const classCacheSymbol = Symbol();
 const registeredRoutes = new Map<string, RouteHandler>();
 const controllerPlans = new WeakMap<Controller, ControllerPlan>();
 
+/** The controllers of one request, each pending while its computed properties resolve. */
+type ControllerCache = Map<
+  object,
+  ControllerInstance | Promise<ControllerInstance>
+>;
+
 interface RequestContextDev extends RequestContext {
-  [classCacheSymbol]?: Map<object, ControllerInstance>;
+  [classCacheSymbol]?: ControllerCache;
 }
 
-function getControllerCache(
-  context: RequestContextDev,
-): Map<object, ControllerInstance> {
+function getControllerCache(context: RequestContextDev): ControllerCache {
   if (!context[classCacheSymbol]) {
-    context[classCacheSymbol] = new Map<object, ControllerInstance>();
+    context[classCacheSymbol] = new Map();
   }
 
   return context[classCacheSymbol];
@@ -231,10 +235,18 @@ function resolveControllerInstance(
     context,
   );
   if (computed) {
-    return computed.then(() => {
-      controllerCache.set(plan.cacheKey, controllerInstance);
-      return controllerInstance;
-    });
+    const pending = computed.then(
+      () => {
+        controllerCache.set(plan.cacheKey, controllerInstance);
+        return controllerInstance;
+      },
+      (error: unknown) => {
+        controllerCache.delete(plan.cacheKey);
+        throw error;
+      },
+    );
+    controllerCache.set(plan.cacheKey, pending);
+    return pending;
   }
 
   controllerCache.set(plan.cacheKey, controllerInstance);

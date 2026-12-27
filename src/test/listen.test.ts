@@ -23,6 +23,9 @@ const EXHAUSTED_BASE_PORT = 25100;
 const EXHAUSTED_RANGE_SIZE = 21;
 const MULTI_OCCUPIED_PORT = 25140;
 const MULTI_FREE_PORT = 25150;
+const STOPPED_EARLY_PORT = 25180;
+const STARTED_TWICE_PORT = 25190;
+const LAST_PORT = 65535;
 const RANDOM_PORT = 0;
 
 function occupyPort(port: number): Promise<net.Server> {
@@ -189,6 +192,42 @@ function portSelectionCases(): void {
     await stop();
 
     assert.deepEqual(getListeningEndpoints(), []);
+  });
+
+  it("frees the port when stopped before the bind ends", async () => {
+    stubRuntime(false);
+
+    configureSingleServer(STOPPED_EARLY_PORT);
+    const listening = listenServers();
+    await stop();
+    await listening;
+
+    await assert.doesNotReject(blockPort(STOPPED_EARLY_PORT));
+  });
+
+  it("serves the requested port when started again before the bind ends", async () => {
+    stubRuntime(true);
+
+    configureSingleServer(STARTED_TWICE_PORT);
+    const listening = listenServers();
+    start();
+    await Promise.all([listening, listenServers()]);
+
+    assert.deepEqual(
+      getListeningEndpoints().map(({ port }) => port),
+      [STARTED_TWICE_PORT],
+    );
+  });
+
+  it("falls back to a random port when no port follows the requested one", async () => {
+    stubRuntime(true);
+    await blockPort(LAST_PORT);
+
+    configureSingleServer(LAST_PORT);
+    await listenServers();
+
+    const [endpoint] = getListeningEndpoints();
+    assert.ok(endpoint.port > 0 && endpoint.port < LAST_PORT);
   });
 }
 

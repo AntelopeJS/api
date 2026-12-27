@@ -44,4 +44,16 @@ describe("Port fallback, untyped input", () => {
 
     await assert.rejects(listenServers(), /Invalid http server port/);
   });
+
+  it("rejects a blank port instead of binding a random one", async () => {
+    stubRuntime(false);
+
+    configure({
+      autoListen: false,
+      servers: [{ protocol: "http", host: TEST_HOST, port: " " }],
+    });
+    start();
+
+    await assert.rejects(listenServers(), /Invalid http server port/);
+  });
 });
