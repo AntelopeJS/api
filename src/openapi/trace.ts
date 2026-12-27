@@ -249,6 +249,8 @@ export class Tracer {
       } else if (value?.kind === "body") {
         this.addType(`${value.path}.${name}`, element.name, at);
       }
+      const held = this.evaluator.member(value, name, at.depth);
+      this.readPattern(element.name, held, at);
     }
   }
 

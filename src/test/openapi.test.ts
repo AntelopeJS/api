@@ -240,4 +240,9 @@ describe("antelope-openapi, from names and patterns", () => {
       content: PLAIN,
     });
   });
+
+  it("follows a nested pattern to the header it reads", () => {
+    const { security } = operationOf("get", "/loans/member");
+    assert.deepEqual(security, [{ authorization: [] }]);
+  });
 });

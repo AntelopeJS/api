@@ -229,6 +229,23 @@ const FOLDER = {
   parse: <T>(value: T): T => value,
 };
 
+/** Reads the credential through one nested pattern. */
+const Member = MakeParameterDecorator((target, key, index) =>
+  SetParameterProvider(
+    target,
+    key,
+    index,
+    ({
+      rawRequest: {
+        headers: { authorization },
+      },
+    }) => {
+      assert(authorization, 401, "Members only");
+      return authorization;
+    },
+  ),
+);
+
 export class LoansController extends Controller("/loans") {
   @Post("")
   lend(@JSONBody() body: Loan): Loan {
@@ -265,5 +282,10 @@ export class LoansController extends Controller("/loans") {
   locale(@Context() context: RequestContext): string {
     const { "x-locale": locale } = context.rawRequest.headers;
     return String(locale);
+  }
+
+  @Get("member")
+  member(@Member() member: string): string {
+    return member;
   }
 }
