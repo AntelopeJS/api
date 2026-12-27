@@ -109,6 +109,13 @@ export function propertyOf(element: ts.BindingElement): string {
   return (element.propertyName ?? element.name).getText();
 }
 
+/** The parameters a call fills, without the `this` that TypeScript erases. */
+export function parametersOf({
+  parameters,
+}: FunctionNode): ts.ParameterDeclaration[] {
+  return parameters.filter(({ name }) => name.getText() !== "this");
+}
+
 export function isAccess(
   node: ts.Node,
 ): node is ts.PropertyAccessExpression | ts.ElementAccessExpression {

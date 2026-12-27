@@ -21,6 +21,7 @@ import {
   isInFunction,
   isReassignable,
   isWithin,
+  parametersOf,
   propertyOf,
   type SourceCode,
 } from "./source-code";
@@ -190,7 +191,7 @@ export class Evaluator {
   /** The scope of a function called with the arguments. */
   bind(node: FunctionNode, args: Arguments, scope: Scope): Scope {
     const bound = new Map(scope);
-    node.parameters.forEach((parameter, index) => {
+    parametersOf(node).forEach((parameter, index) => {
       if (!parameter.dotDotDotToken) {
         const isLeftOut = index >= args.length && !parameter.initializer;
         this.bindName(parameter, isLeftOut ? ABSENT : args[index], bound);

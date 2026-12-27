@@ -8,7 +8,7 @@ import { AnswerWriter } from "./answers";
 import { BodyWriter } from "./body-writer";
 import type { Schema } from "./json-schema";
 import type { LoadedCode } from "./loaded-code";
-import type { SourceCode } from "./source-code";
+import { parametersOf, type SourceCode } from "./source-code";
 import { type ReadRoute, RouteReader } from "./route-reader";
 import { isVacuous, membersOf, NOTHING, SchemaWriter } from "./schema-writer";
 import {
@@ -243,7 +243,7 @@ export class DocumentWriter {
         parameter.source.contentType === JSON_TYPE &&
         parameter.modifiers.length === 0,
     );
-    const declaration = callback?.node.parameters[index];
+    const declaration = callback && parametersOf(callback.node)[index];
     const declared = declaration && this.checker.getTypeAtLocation(declaration);
     return declared && !isVacuous(declared, this.checker)
       ? declared

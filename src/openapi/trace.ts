@@ -5,6 +5,7 @@ import {
   bareExpression,
   type FunctionNode,
   isAccess,
+  parametersOf,
   propertyOf,
   rethrows,
   type SourceCode,
@@ -115,7 +116,7 @@ export class Tracer {
         isThrown: false,
         hasBody: holdsBody(bound),
       };
-      node.parameters.forEach((parameter, index) =>
+      parametersOf(node).forEach((parameter, index) =>
         this.readPattern(parameter.name, args[index], at),
       );
       this.read(node.body, at);
@@ -457,7 +458,7 @@ export class Tracer {
   private readCallback(value: Value | undefined, at: Reading): void {
     const callback = this.evaluator.asFunction(value);
     if (callback) {
-      const unknown = callback.node.parameters.map(() => undefined);
+      const unknown = parametersOf(callback.node).map(() => undefined);
       addFacts(at.facts, this.trace(callback, unknown, at.depth + 1));
     }
   }

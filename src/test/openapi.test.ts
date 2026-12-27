@@ -205,4 +205,9 @@ describe("antelope-openapi, from what TypeScript erases", () => {
     const { properties } = documentOf().components.schemas.Loan;
     assert.equal(properties?.onReturn, undefined);
   });
+
+  it("skips a this parameter when it types the body", () => {
+    const { requestBody } = operationOf("post", "/loans/notes");
+    assert.deepEqual(requestBody?.content, json(componentOf("Folder")));
+  });
 });

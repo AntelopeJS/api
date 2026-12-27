@@ -197,6 +197,10 @@ interface Loan {
   onReturn?: () => void;
 }
 
+interface Folder {
+  name: string;
+}
+
 export class LoansController extends Controller("/loans") {
   @Post("")
   lend(@JSONBody() body: Loan): Loan {
@@ -206,5 +210,10 @@ export class LoansController extends Controller("/loans") {
   @Post("ids")
   idOf(@JSONBody() body: Loan): LoanId {
     return body.id;
+  }
+
+  @Post("notes")
+  note(this: LoansController, @JSONBody() body: Folder): string {
+    return body.name;
   }
 }
