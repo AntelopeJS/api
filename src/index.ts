@@ -34,6 +34,7 @@ let servers: net.Server[] = [];
 let listening = false;
 let listeners: BoundListener[] = [];
 let closing: Promise<void> = Promise.resolve();
+let binding: Promise<void> = Promise.resolve();
 
 function releaseListeners(
   gracePeriodMs = resolveShutdownGracePeriod(getConfig()),
@@ -172,12 +173,22 @@ export function getListeningEndpoints(): DevServerEndpoint[] {
   );
 }
 
-async function ensureListeners(): Promise<void> {
+async function bindUnlessBound(): Promise<void> {
   if (isBoundFor(listeners, getConfig().servers ?? [])) {
     return;
   }
 
   await bindConfiguredPorts();
+}
+
+/**
+ * Binds the configured ports once the binds asked before have ended, so two
+ * overlapping calls never compete for the same port.
+ */
+function ensureListeners(): Promise<void> {
+  const bound = binding.then(bindUnlessBound);
+  binding = bound.catch(() => undefined);
+  return bound;
 }
 
 function serveListeners(): void {
@@ -192,20 +203,28 @@ function serveListeners(): void {
  * Serves the created servers from their listening sockets. The sockets
  * bound during `provide` are kept when the configuration still names
  * their address; otherwise — after a `stop`, when `provide` never ran, or
- * when the configuration changed — they are bound again.
+ * when the configuration changed — they are bound again. Servers replaced or
+ * stopped during the bind are not served.
  */
 export async function listenServers(): Promise<void> {
   if (listening || servers.length === 0) {
     return;
   }
 
+  const requested = servers;
   listening = true;
 
   try {
     await ensureListeners();
   } catch (error) {
-    listening = false;
+    if (servers === requested) {
+      listening = false;
+    }
     throw error;
+  }
+
+  if (servers !== requested) {
+    return;
   }
 
   serveListeners();
@@ -238,7 +257,7 @@ function close(gracePeriodMs: number): Promise<void> {
   closing = Promise.all([
     closing,
     closeServers(),
-    releaseListeners(gracePeriodMs),
+    binding.then(() => releaseListeners(gracePeriodMs)),
   ]).then(() => undefined);
   return closing;
 }
