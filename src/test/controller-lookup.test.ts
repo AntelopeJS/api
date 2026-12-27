@@ -64,4 +64,32 @@ describe("Controller lookups within one request", () => {
 
     assert.equal(attempts, 2);
   });
+
+  it("reads a route parameter again for each route that names it", async () => {
+    class Controller extends ControllerBase("") {
+      declare id?: string;
+    }
+    let reads = 0;
+    GetMetadata(Controller, ControllerMeta).computed_props.id = {
+      provider: ({ routeParameters }) => {
+        reads += 1;
+        return routeParameters.id;
+      },
+      modifiers: [async (_context, value) => value],
+      source: { in: "param", name: "id" },
+    };
+    const context = requestContext();
+    const idIn = async (routeParameters: Record<string, string>) => {
+      context.routeParameters = routeParameters;
+      const controller = await GetControllerInstance(Controller, context);
+      assert.ok(controller instanceof Controller);
+      return controller.id;
+    };
+
+    assert.equal(await idIn({}), undefined);
+    assert.equal(await idIn({ id: "42" }), "42");
+    assert.equal(await idIn({ id: "42", other: "1" }), "42");
+    assert.equal(await idIn({}), "42");
+    assert.equal(reads, 2);
+  });
 });
