@@ -105,6 +105,9 @@ function replaceResponse(
     ? result
     : new HTTPResult(status, result === undefined ? undefined : result);
   copyHeaders(previousResponse, response);
+  if (previousResponse !== response) {
+    failure.abandonStream(previousResponse);
+  }
   requestContext.response = response;
 }
 
@@ -112,11 +115,11 @@ function setHandlerResponse(
   requestContext: RequestContext,
   result: RouteResult,
 ) {
-  if (requestContext.response.isStream()) {
-    return;
-  }
   if (IsHTTPResult(result)) {
     replaceResponse(requestContext, result, 200);
+    return;
+  }
+  if (requestContext.response.isStream()) {
     return;
   }
   requestContext.response.setBody(result === undefined ? undefined : result);
