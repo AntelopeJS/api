@@ -55,6 +55,7 @@ export default defineConfig({
         autoListen: true,
         shutdownGracePeriodMs: 5000,
         compression: true,
+        etag: true,
         cors: {
           allowedOrigins: ["https://app.example.com", /\.example\.com$/],
           allowedMethods: ["GET", "POST", "PUT", "DELETE"],
@@ -76,6 +77,7 @@ export default defineConfig({
 | `autoListen`            | `true`                       | Set to `false` to create the servers and serve them only when a module calls `Listen()`.                                                                                                                                                                                                                                                                                 |
 | `shutdownGracePeriodMs` | `1000`, `5000` at shutdown   | How long a stop lets in-flight requests finish, in milliseconds. Event streams and websockets still open when it elapses are destroyed. Unset, the drain at project shutdown uses the 5 s the core waits for it before it stops the other modules, so an event stream or websocket left open holds the shutdown for those 5 s. The core caps the whole shutdown at 10 s. |
 | `compression`           | `true`                       | Send JSON and script answers over 1 KB with gzip to the clients that accept it. Set to `false` when a proxy in front of the module already compresses. See [Compression](#compression).                                                                                                                                                                                  |
+| `etag`                  | `true`                       | Give complete answers over 1 KB an `ETag`, so a browser that already holds the current body gets a `304` instead of it. Set to `false` to send every body in full. See [Revalidation](#revalidation).                                                                                                                                                                    |
 | `cors`                  | none                         | CORS policy. `allowedMethods` defaults to `GET,HEAD,PUT,PATCH,POST,DELETE`, and `credentials` defaults to `true`. Change it at run time with `SetCorsConfig()`.                                                                                                                                                                                                          |
 
 In development, loopback origins (`localhost`, `127.0.0.1`, `[::1]`, any port) pass CORS without configuration. List every other origin in `allowedOrigins`.
@@ -93,6 +95,20 @@ The module compresses an answer with gzip when all of these are true:
 The compressed answer carries `Content-Encoding: gzip` and its own `Content-Length`. A strong `ETag` becomes weak (`W/"..."`), because its bytes differ from the plain answer, so compare `If-None-Match` without the `W/` prefix. Both the compressed and the plain answer carry `Vary: Accept-Encoding`.
 
 The module sends these answers without compressing them: a stream still open when the handler returns, server-sent events, a `206`, a `500`, and an answer that already has a `Content-Encoding`. To keep one route uncompressed, set `Content-Encoding: identity` on its answer.
+
+### Revalidation
+
+A browser that reads the same URL again asks whether the copy it holds is still current. The module answers `304` without a body when it is, so an unchanged list costs one round trip instead of a download. Scripts on the page still receive a `200` with the whole body, which the browser takes from its cache.
+
+The module adds a weak `ETag`, computed from the body, when all of these are true:
+
+- The request is a `GET` or a `HEAD`, and its answer is a `200`.
+- The body is over 1,024 bytes and is not a stream.
+- The answer has no `ETag` of its own and no `Cache-Control: no-store`.
+
+The handler, the middlewares and the monitors run for every request and see the `200`. To keep one route out, set `Cache-Control: no-store` on its answer. A route that sets its own `ETag` compares `If-None-Match` itself.
+
+A proxy between the browser and the module must forward the `If-None-Match` header. Without that header, every answer is sent in full.
 
 ### Config variables
 

@@ -6,7 +6,8 @@ import type { OutgoingHttpHeaders, ServerResponse } from "node:http";
 
 import type { Awaitable } from "./thenable";
 
-const MIN_COMPRESSED_BYTES = 1024;
+/** A body up to this size is sent whole and as it is. */
+export const MIN_NEGOTIATED_BYTES = 1024;
 const MAX_MAIN_THREAD_GZIP_BYTES = 4096;
 const GZIP_OPTIONS = { level: 4 };
 const COMPRESSIBLE_TYPE =
@@ -30,7 +31,7 @@ function ownHeaderName(response: HTTPResult, name: string): string | undefined {
   );
 }
 
-function headerOf(
+export function headerOf(
   response: HTTPResult,
   res: ServerResponse,
   name: string,
@@ -89,15 +90,24 @@ function completeBodySize(response: HTTPResult): number {
   return stream.writableEnded && !stream.destroyed ? stream.readableLength : 0;
 }
 
+export function hasOwnFraming(
+  response: HTTPResult,
+  res: ServerResponse,
+): boolean {
+  return (
+    headerOf(response, res, "Transfer-Encoding") !== undefined ||
+    headerOf(response, res, "Trailer") !== undefined
+  );
+}
+
 function isCompressible(response: HTTPResult, res: ServerResponse): boolean {
   const status = response.getStatus();
   return (
     status >= 200 &&
     !UNCOMPRESSED_STATUSES.has(status) &&
     COMPRESSIBLE_TYPE.test(response.getContentType()) &&
-    headerOf(response, res, "Transfer-Encoding") === undefined &&
-    headerOf(response, res, "Trailer") === undefined &&
-    completeBodySize(response) > MIN_COMPRESSED_BYTES
+    !hasOwnFraming(response, res) &&
+    completeBodySize(response) > MIN_NEGOTIATED_BYTES
   );
 }
 
@@ -140,7 +150,8 @@ export function negotiateGzip(
   return acceptsGzip(res.req.headers["accept-encoding"]?.toString());
 }
 
-function snapshotGzipHeaders(
+/** The headers of `response` for an answer whose body is not the plain one: its length is left out, on `res` too. */
+export function lengthlessHeaders(
   response: HTTPResult,
   res: ServerResponse,
 ): OutgoingHttpHeaders {
@@ -150,6 +161,14 @@ function snapshotGzipHeaders(
   }
   delete headers["content-length"];
   res.removeHeader("Content-Length");
+  return headers;
+}
+
+function snapshotGzipHeaders(
+  response: HTTPResult,
+  res: ServerResponse,
+): OutgoingHttpHeaders {
+  const headers = lengthlessHeaders(response, res);
   const tag = headerOf(response, res, "ETag");
   if (tag) {
     headers.etag = weakTag(tag);
