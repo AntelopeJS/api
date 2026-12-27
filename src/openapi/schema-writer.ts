@@ -6,8 +6,13 @@ import {
   isJsonObject,
   type JsonObject,
   referenceTo,
+  refersToRoot,
+  ROOT_REFERENCE,
   type Schema,
 } from "./json-schema";
+
+/** The component of a validator that contains itself. */
+const ROOT_COMPONENT = "Body";
 
 /** The flags of what `JSON.stringify` leaves out. */
 export const NOTHING = ts.TypeFlags.Undefined | ts.TypeFlags.Void;
@@ -99,6 +104,12 @@ export class SchemaWriter {
   }: JsonObject): Schema {
     const components = new Map<string, string>();
     const held = isJsonObject(definitions) ? Object.entries(definitions) : [];
+    const isRecursive = refersToRoot(schema) || refersToRoot(definitions);
+    const root = isRecursive ? this.freeName(ROOT_COMPONENT) : undefined;
+    if (root !== undefined) {
+      this.schemas[root] = {};
+      components.set(ROOT_REFERENCE, COMPONENTS + root);
+    }
     for (const [name] of held) {
       const component = this.freeName(name);
       this.schemas[component] = {};
@@ -113,7 +124,12 @@ export class SchemaWriter {
         );
       }
     }
-    return adoptSchema(schema, components);
+    const adopted = adoptSchema(schema, components);
+    if (root === undefined) {
+      return adopted;
+    }
+    this.schemas[root] = adopted;
+    return { $ref: COMPONENTS + root };
   }
 
   /** The schema of a value of any of the types, `undefined` left out. */

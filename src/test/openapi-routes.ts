@@ -205,6 +205,22 @@ interface Folder {
   name: string;
 }
 
+/** A Standard Schema validator that writes itself as `#` where it recurs, as Zod does. */
+const FOLDER = {
+  "~standard": {
+    jsonSchema: {
+      input: () => ({
+        type: "object",
+        properties: {
+          name: { type: "string" },
+          folders: { type: "array", items: { $ref: "#" } },
+        },
+      }),
+    },
+  },
+  parse: <T>(value: T): T => value,
+};
+
 export class LoansController extends Controller("/loans") {
   @Post("")
   lend(@JSONBody() body: Loan): Loan {
@@ -219,6 +235,12 @@ export class LoansController extends Controller("/loans") {
   @Get("receipt")
   receipt(): Receipt$ {
     return { total: 0 };
+  }
+
+  @Post("folders")
+  folder(@JSONBody() body: unknown): string {
+    FOLDER.parse(body);
+    return "kept";
   }
 
   @Post("notes")

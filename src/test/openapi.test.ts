@@ -218,4 +218,16 @@ describe("antelope-openapi, from names and patterns", () => {
       200: { description: "OK", content: json(componentOf("Receipt_")) },
     });
   });
+
+  it("points a validator that contains itself at its component, not at the document", () => {
+    const { requestBody } = operationOf("post", "/loans/folders");
+    assert.deepEqual(requestBody?.content, json(componentOf("Body")));
+    assert.deepEqual(documentOf().components.schemas.Body, {
+      type: "object",
+      properties: {
+        name: TEXT,
+        folders: { type: "array", items: componentOf("Body") },
+      },
+    });
+  });
 });
