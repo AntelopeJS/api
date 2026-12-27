@@ -160,6 +160,14 @@ describe("antelope-openapi, from the code", () => {
     });
   });
 
+  it("follows a table of functions through nested callbacks", () => {
+    const { responses } = operationOf("post", "/shelf/shelve");
+    assert.deepEqual(responses[507], {
+      description: "No shelf for essays",
+      content: PLAIN,
+    });
+  });
+
   it("lists what it cannot describe, and why", () => {
     const { "x-undescribed": undescribed } = documentOf();
     assert.deepEqual(

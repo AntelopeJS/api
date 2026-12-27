@@ -45,7 +45,7 @@ const MAX_DEPTH = 60;
 const MAX_ARGUMENTS = 16;
 
 /** How many functions and objects may hold one another before the reader forgets the outer one. */
-const MAX_NESTING = 4;
+const MAX_NESTING = 8;
 
 /** The outcome of a search for the code of a function, kept even when it found none. */
 interface Resolved {
@@ -158,13 +158,14 @@ export class Evaluator {
         this.evaluate(callee.expression, scope, depth),
       );
       if (target) {
-        return { target, args: args.slice(1) };
+        return { targets: [target], args: args.slice(1) };
       }
     }
-    return {
-      target: this.asFunction(this.evaluate(callee, scope, depth)),
-      args,
-    };
+    const callees = ts.isElementAccessExpression(callee)
+      ? this.elementsOf(callee, scope, depth)
+      : [this.evaluate(callee, scope, depth)];
+    const targets = callees.flatMap((value) => this.asFunction(value) ?? []);
+    return { targets, args };
   }
 
   /** What a function returns, for each of its `return` statements. */
@@ -313,25 +314,30 @@ export class Evaluator {
     return nestingOf(value) > MAX_NESTING ? undefined : value;
   }
 
+  /** The names the code uses, and those that the local functions and constants it names use. */
   private namesIn(node: ts.Node): Set<ts.Symbol> {
     const known = this.named.get(node);
     if (known) {
       return known;
     }
     const names = new Set<ts.Symbol>();
+    this.named.set(node, names);
     const visit = (child: ts.Node): void => {
       if (ts.isIdentifier(child)) {
         const symbol = ts.isShorthandPropertyAssignment(child.parent)
           ? this.checker.getShorthandAssignmentValueSymbol(child.parent)
           : this.checker.getSymbolAtLocation(child);
-        if (symbol) {
+        if (symbol && !names.has(symbol)) {
           names.add(symbol);
+          const definition = this.code.definitionOfSymbol(symbol);
+          if (definition && isInFunction(definition)) {
+            this.namesIn(definition).forEach((name) => names.add(name));
+          }
         }
       }
       ts.forEachChild(child, visit);
     };
     visit(node);
-    this.named.set(node, names);
     return names;
   }
 
@@ -436,7 +442,7 @@ export class Evaluator {
       );
     }
     if (ts.isElementAccessExpression(bare)) {
-      return this.evaluateElement(bare, scope, depth);
+      return anyOf(this.elementsOf(bare, scope, depth));
     }
     if (ts.isConditionalExpression(bare)) {
       const { condition, whenTrue, whenFalse } = bare;
@@ -453,8 +459,8 @@ export class Evaluator {
       return anyOf(valueOfFallback(bare, evaluate));
     }
     if (ts.isCallExpression(bare)) {
-      const { target, args } = this.callOf(bare, scope, depth);
-      return target && this.resultOf(target, args, depth);
+      const { targets, args } = this.callOf(bare, scope, depth);
+      return anyOf(targets.map((target) => this.resultOf(target, args, depth)));
     }
     return literalOf(bare);
   }
@@ -470,16 +476,21 @@ export class Evaluator {
     );
   }
 
-  private evaluateElement(
-    element: ts.ElementAccessExpression,
+  /** What `table[key]` gives, for each value the key can have. */
+  private elementsOf(
+    { expression, argumentExpression }: ts.ElementAccessExpression,
     scope: Scope,
     depth: number,
-  ): Value | undefined {
-    const owner = this.evaluate(element.expression, scope, depth);
-    const name = this.evaluate(element.argumentExpression, scope, depth);
-    return name?.kind === "literals" && name.values.length === 1
-      ? this.member(owner, String(name.values[0]), depth)
-      : undefined;
+  ): Array<Value | undefined> {
+    const owner = this.evaluate(expression, scope, depth);
+    const known = this.evaluate(argumentExpression, scope, depth);
+    const key =
+      known?.kind === "literals"
+        ? known
+        : this.evaluateType(argumentExpression);
+    return key?.kind === "literals"
+      ? key.values.map((name) => this.member(owner, String(name), depth))
+      : [];
   }
 
   /** What the compiler infers of an expression: its literal values, else its type. */

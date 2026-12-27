@@ -65,9 +65,9 @@ export type Scope = ReadonlyMap<ts.Symbol, Value>;
 
 export type Arguments = ReadonlyArray<Value | undefined>;
 
-/** The function a call runs, when it is known, and what it receives. */
+/** The functions a call can run, none when they are unknown, and what they receive. */
 export interface Call {
-  target: FunctionValue | undefined;
+  targets: FunctionValue[];
   args: Arguments;
 }
 

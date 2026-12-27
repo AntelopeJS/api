@@ -82,6 +82,23 @@ const Reader = MakeParameterDecorator(
     }),
 );
 
+/** One function for each genre, called by the genre the client sent. */
+const SHELVING = {
+  novel: () => ({ shelf: 1 }),
+  essay: () => {
+    throw new HTTPResult(507, "No shelf for essays");
+  },
+} satisfies Record<Genre, () => { shelf: number }>;
+
+/** Hands the work down, one closure inside another, as a lock around a write does. */
+function locked<T>(work: () => T): T {
+  const attempt = () => work();
+  const guarded = () => attempt();
+  const timed = () => guarded();
+  const audited = () => timed();
+  return audited();
+}
+
 function isText(value: unknown): value is string {
   return typeof value === "string";
 }
@@ -130,6 +147,11 @@ export class ShelfController extends Controller("/shelf") {
       throw new HTTPResult(503, "Closed");
     }
     return { year: Number(key) };
+  }
+
+  @Post("shelve")
+  shelve(@JSONBody() body: { genre: Genre }) {
+    return locked(() => SHELVING[body.genre]());
   }
 
   @Get("search")

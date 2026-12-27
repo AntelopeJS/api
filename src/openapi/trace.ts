@@ -324,7 +324,7 @@ export class Tracer {
 
   private readCall(call: ts.CallExpression, at: Reading): void {
     const callee = bareExpression(call.expression);
-    const { target, args } = this.evaluator.callOf(call, at.scope, at.depth);
+    const { targets, args } = this.evaluator.callOf(call, at.scope, at.depth);
     if (
       ts.isPropertyAccessExpression(callee) &&
       this.readMethod(callee, call, args, at)
@@ -335,9 +335,10 @@ export class Tracer {
       this.read(callee.expression, at);
     }
     call.arguments.forEach((argument) => this.read(argument, at));
-    if (target) {
+    for (const target of targets) {
       addFacts(at.facts, this.trace(target, args, at.depth + 1), at.isThrown);
-    } else if (!this.isAbsent(call, at)) {
+    }
+    if (targets.length === 0 && !this.isAbsent(call, at)) {
       this.readUnknownCall(callee, args, at);
     }
   }
