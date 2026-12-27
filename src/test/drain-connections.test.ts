@@ -1,4 +1,10 @@
 import assert from "node:assert";
+import * as net from "node:net";
+import * as tls from "node:tls";
+import { once } from "node:events";
+import { Duplex } from "node:stream";
+import { text } from "node:stream/consumers";
+import { readFile } from "node:fs/promises";
 
 import { drain, stop } from "../index";
 import {
@@ -9,6 +15,7 @@ import {
   SLOW_RESPONSE_BODY,
   SLOW_RESPONSE_MS,
   SUCCESS_STATUS,
+  TEST_HOST,
   delay,
   register,
   registerSlowRoute,
@@ -30,6 +37,18 @@ const DRAIN_SHORT_GRACE_PATH = `${ROUTE_ROOT}/drain-short-grace`;
 const SHORT_GRACE_PERIOD_MS = 100;
 const DRAINED_RESPONSE_MS = 2000;
 const DRAINED_TEST_TIMEOUT_MS = 2 * DRAINED_RESPONSE_MS;
+const SILENT_PORT = 25600;
+const SILENT_TLS_PORT = 25610;
+const HALF_HEADERS_PORT = 25620;
+const HALF_RECORD_PORT = 25630;
+const UNREAD_REQUEST_PORT = 25640;
+const PROMPT_PATH = `${ROUTE_ROOT}/prompt`;
+const PROMPT_REQUEST = `GET ${PROMPT_PATH} HTTP/1.1\r\nHost: ${TEST_HOST}\r\n\r\n`;
+const HALF_OF_REQUEST = PROMPT_REQUEST.length / 2;
+const OK_STATUS_LINE = /^HTTP\/1\.1 200 OK/;
+const SETTLE_MS = 50;
+const PRESHARED_KEY = Buffer.from("drain-connections");
+const TLS_CIPHERS = "PSK-AES128-GCM-SHA256";
 
 /**
  * Registers a route that answers after `durationMs` unless the module it
@@ -79,6 +98,148 @@ async function drainDuringRequest(
 
   return { response };
 }
+
+/** Opens a connection the server has accepted and sends nothing on it. */
+async function connect(port: number): Promise<net.Socket> {
+  const socket = net.connect(port, TEST_HOST);
+  await once(socket, "connect");
+  await delay(SETTLE_MS);
+  return socket;
+}
+
+/** Runs a TLS handshake over `transport` and sends nothing after it. */
+async function secure(transport: Duplex): Promise<tls.TLSSocket> {
+  const socket = tls.connect({
+    socket: transport,
+    ciphers: TLS_CIPHERS,
+    maxVersion: "TLSv1.2",
+    pskCallback: () => ({ psk: PRESHARED_KEY, identity: "client" }),
+    checkServerIdentity: () => undefined,
+  });
+  await once(socket, "secureConnect");
+  await delay(SETTLE_MS);
+  return socket;
+}
+
+function serveTls(port: number): Promise<void> {
+  return serve(port, LONG_GRACE_PERIOD_MS, {
+    ciphers: TLS_CIPHERS,
+    pskCallback: () => PRESHARED_KEY,
+  });
+}
+
+/**
+ * Wraps `socket` so that a test can hold back the end of what is written
+ * to it: once `holdHalf` is called, each write sends its first half and
+ * leaves the rest to `release`.
+ */
+function holdableTransport(socket: net.Socket) {
+  const held: Buffer[] = [];
+  let holding = false;
+  const transport = new Duplex({
+    read: () => undefined,
+    write: (chunk: Buffer, _encoding, done) => {
+      const sent = holding ? chunk.length / 2 : chunk.length;
+      socket.write(chunk.subarray(0, sent));
+      held.push(chunk.subarray(sent));
+      done();
+    },
+  });
+  socket.on("data", (chunk: Buffer) => transport.push(chunk));
+  socket.once("end", () => transport.push(null));
+  return {
+    transport,
+    holdHalf: () => {
+      holding = true;
+    },
+    release: () => socket.write(Buffer.concat(held)),
+  };
+}
+
+async function measureDrain(): Promise<number> {
+  const startedAt = Date.now();
+  await drain();
+  return Date.now() - startedAt;
+}
+
+function assertDrainedAtOnce(drainDuration: number): void {
+  assert.ok(
+    drainDuration < LONG_GRACE_PERIOD_MS / 2,
+    `Drain took ${drainDuration} ms with a silent connection`,
+  );
+}
+
+describe("Draining with a connection that has sent no request", () => {
+  restoreServerAfterEach();
+
+  before(() => {
+    register("handler", PROMPT_PATH, () => SLOW_RESPONSE_BODY);
+  });
+
+  it("ends a connection that never sent a byte at once", async () => {
+    await serve(SILENT_PORT, LONG_GRACE_PERIOD_MS);
+    const socket = await connect(SILENT_PORT);
+    const received = text(socket);
+
+    assertDrainedAtOnce(await measureDrain());
+
+    assert.equal(await received, "");
+  });
+
+  it("ends a TLS connection that sent nothing after its handshake at once", async () => {
+    await serveTls(SILENT_TLS_PORT);
+    const socket = await secure(await connect(SILENT_TLS_PORT));
+    const received = text(socket);
+
+    assertDrainedAtOnce(await measureDrain());
+
+    assert.equal(await received, "");
+  });
+
+  it("answers a request whose headers were half sent when the drain began", async () => {
+    await serve(HALF_HEADERS_PORT, LONG_GRACE_PERIOD_MS);
+    const socket = await connect(HALF_HEADERS_PORT);
+    const received = text(socket);
+    socket.write(PROMPT_REQUEST.slice(0, HALF_OF_REQUEST));
+    await delay(SETTLE_MS);
+
+    const draining = drain();
+    await delay(SETTLE_MS);
+    socket.write(PROMPT_REQUEST.slice(HALF_OF_REQUEST));
+
+    assert.match(await received, OK_STATUS_LINE);
+    await draining;
+  });
+
+  it("answers a request whose TLS record was half sent when the drain began", async () => {
+    await serveTls(HALF_RECORD_PORT);
+    const link = holdableTransport(await connect(HALF_RECORD_PORT));
+    const socket = await secure(link.transport);
+    const received = text(socket);
+    link.holdHalf();
+    socket.write(PROMPT_REQUEST);
+    await delay(SETTLE_MS);
+
+    const draining = drain();
+    await delay(SETTLE_MS);
+    link.release();
+
+    assert.match(await received, OK_STATUS_LINE);
+    await draining;
+  });
+
+  it("answers a request that arrived but was not read yet when the drain began", async () => {
+    await serve(UNREAD_REQUEST_PORT, LONG_GRACE_PERIOD_MS);
+    const socket = await connect(UNREAD_REQUEST_PORT);
+    const received = text(socket);
+    await readFile(__filename);
+    socket.write(PROMPT_REQUEST);
+
+    await drain();
+
+    assert.match(await received, OK_STATUS_LINE);
+  });
+});
 
 describe("Draining at shutdown", () => {
   restoreServerAfterEach();
