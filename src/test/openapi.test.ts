@@ -1,0 +1,183 @@
+import assert from "node:assert";
+
+import { openApiOf } from "./helpers/openapi-command";
+import type { OpenApiDocument, Operation } from "../openapi/open-api";
+import type { Schema } from "../openapi/json-schema";
+
+const TEXT = { type: "string" };
+
+const PLAIN = { "text/plain": { schema: TEXT } };
+
+const LOCALE = {
+  name: "x-locale",
+  in: "header",
+  required: false,
+  schema: TEXT,
+};
+
+const TOO_LARGE = { description: "Payload Too Large", content: PLAIN };
+
+const SIGN_IN = { description: "Sign in first", content: PLAIN };
+
+function json(schema: Schema) {
+  return { "application/json": { schema } };
+}
+
+function componentOf(name: string) {
+  return { $ref: `#/components/schemas/${name}` };
+}
+
+function pathParameter(name: string) {
+  return { name, in: "path", required: true, schema: TEXT };
+}
+
+let generated: OpenApiDocument | undefined;
+
+function documentOf(): OpenApiDocument {
+  generated ??= openApiOf("openapi-routes.js");
+  return generated;
+}
+
+function operationOf(method: "get" | "put" | "post" | "delete", path: string) {
+  const operation: Operation | undefined = new Map(
+    Object.entries(documentOf().paths),
+  ).get(path)?.[method];
+  assert.ok(operation, `${method} ${path}`);
+  const { operationId: _id, tags: _tags, ...described } = operation;
+  return described;
+}
+
+describe("antelope-openapi, from the types", () => {
+  it("describes what the decorators read and what the handler returns", () => {
+    assert.deepEqual(operationOf("get", "/shelf/books"), {
+      parameters: [
+        { name: "genre", in: "query", required: false, schema: TEXT },
+        {
+          name: "author",
+          in: "query",
+          required: false,
+          schema: { type: "array", items: TEXT },
+        },
+      ],
+      responses: {
+        200: {
+          description: "OK",
+          content: json({
+            type: "object",
+            properties: {
+              total: { type: "number" },
+              books: { type: "array", items: componentOf("Book") },
+            },
+            required: ["total", "books"],
+          }),
+        },
+      },
+    });
+  });
+
+  it("writes a named type once, with its optional fields and its recursion", () => {
+    const { schemas } = documentOf().components;
+    assert.deepEqual(schemas.Author, {
+      type: "object",
+      properties: { name: TEXT, born: { type: "number" } },
+      required: ["name"],
+    });
+    assert.deepEqual(schemas.Book, {
+      type: "object",
+      properties: {
+        id: TEXT,
+        genre: { type: "string", enum: ["novel", "essay"] },
+        author: componentOf("Author"),
+        addedAt: TEXT,
+        sequels: { type: "array", items: componentOf("Book") },
+      },
+      required: ["id", "genre", "author", "addedAt", "sequels"],
+    });
+  });
+
+  it("describes a returned HTTPResult and an opened stream", () => {
+    assert.deepEqual(operationOf("get", "/shelf/books/{id}").responses, {
+      200: { description: "OK", content: json(componentOf("Book")) },
+      404: {
+        description: "Not Found",
+        content: json({
+          type: "object",
+          properties: { missing: TEXT },
+          required: ["missing"],
+        }),
+      },
+    });
+    assert.deepEqual(operationOf("delete", "/shelf/books/{id}").responses, {
+      204: { description: "No Content" },
+    });
+    assert.deepEqual(operationOf("get", "/shelf/export").responses, {
+      200: { description: "OK", content: { "text/csv": { schema: TEXT } } },
+    });
+  });
+});
+
+describe("antelope-openapi, from the code", () => {
+  it("describes what an undeclared guard reads and answers, for the options it was given", () => {
+    const guarded = operationOf("put", "/shelf/books/{id}");
+    assert.deepEqual(guarded.parameters, [pathParameter("id"), LOCALE]);
+    assert.deepEqual(guarded.security, [{ bearer: [] }]);
+    assert.deepEqual(guarded.responses, {
+      200: { description: "OK", content: json(componentOf("Author")) },
+      401: SIGN_IN,
+      403: { description: "Owners only", content: PLAIN },
+      413: TOO_LARGE,
+    });
+  });
+
+  it("types an unknown body from the checks its code makes", () => {
+    const rate = operationOf("post", "/shelf/ratings");
+    const rating = { stars: { type: "number" }, note: TEXT };
+    assert.deepEqual(rate.requestBody, {
+      required: true,
+      content: json({ type: "object", properties: rating }),
+    });
+    assert.deepEqual(rate.responses, {
+      200: {
+        description: "OK",
+        content: json({
+          type: "object",
+          properties: rating,
+          required: ["stars", "note"],
+        }),
+      },
+      400: { description: "Stars must be a number", content: PLAIN },
+      401: SIGN_IN,
+      413: TOO_LARGE,
+      422: { description: "A note must be a text", content: PLAIN },
+    });
+  });
+
+  it("keeps an error that an early return or a later assignment can lead to", () => {
+    assert.deepEqual(operationOf("get", "/shelf/cycles/{key}").responses, {
+      200: { description: "OK", content: json(componentOf("Cycle")) },
+      400: { description: "Not a cycle", content: PLAIN },
+      503: { description: "Closed", content: PLAIN },
+    });
+  });
+
+  it("lists what it cannot describe, and why", () => {
+    const { "x-undescribed": undescribed } = documentOf();
+    assert.deepEqual(
+      undescribed.map(({ location, reason }) => [location, reason]),
+      [
+        [
+          "/shelf/search",
+          "handler: reads every query parameter the client sends",
+        ],
+        ["/shelf/echo", "answer: its type is unknown"],
+        ["/shelf/echo", "body: the code does not show its fields"],
+        [
+          "/shelf/files/::path",
+          "catch-all segment: an OpenAPI path parameter cannot hold a slash",
+        ],
+        ["/shelf/any-method", '"any" is not an OpenAPI method'],
+        ["/shelf/live", "websocket route"],
+      ],
+    );
+  });
+});

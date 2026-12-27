@@ -152,6 +152,31 @@ export function stop(): void {}
 
 `@Get()` without a location uses the method name, so the route is `/greetings/hello`. Run the project with `ajs project dev`, then call `GET http://localhost:8080/greetings/hello?name=Ada`.
 
+## OpenAPI document
+
+`antelope-openapi` writes the OpenAPI 3.1 document of a module. It runs at build time, on the TypeScript source and the built files, and starts no server. Build the module with `sourceMap: true`, then run the command in its directory:
+
+```bash
+antelope-openapi --entry dist/index.js --out openapi.json
+```
+
+`--module` names another directory, and `--tsconfig` another TypeScript project. The command loads the entry, so the entry must declare its routes when it loads. It needs `typescript`, which the module already has as a development dependency.
+
+The document describes, for each route:
+
+- The path, query and header parameters, those that a guard or the handler reads from the request included.
+- The body, from its declared type, from the validator it goes through, or from the checks the code makes on its fields.
+- The answers, from what the handler returns and from each `HTTPResult` that its code, its guards and its prefix and postfix handlers can throw or return.
+- The credential, when the code reads the `Authorization` header.
+
+The `x-undescribed` list names what a route holds that the document leaves out, and why:
+
+- WebSocket routes, routes with a `::` catch-all segment, and routes registered for any method.
+- A parameter that the code reads by a computed name.
+- A body or an answer whose type is `unknown`.
+
+Two kinds of answer stay out of both the document and the list: an error that is no `HTTPResult`, which the server answers with `500`, and an error that another module throws, such as the provider of an interface function that a guard calls.
+
 ## Documentation
 
 - [API](https://interfaces.antelopejs.com/docs/api/introduction) documents the `@antelopejs/interface-api` contract that this module implements.

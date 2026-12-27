@@ -1,0 +1,168 @@
+import type { PassThrough } from "node:stream";
+import { assert } from "@antelopejs/interface-api-util";
+import { MakeParameterDecorator } from "@antelopejs/interface-core/decorators";
+import {
+  Context,
+  Controller,
+  Delete,
+  Get,
+  HTTPResult,
+  JSONBody,
+  MultiParameter,
+  Parameter,
+  Post,
+  Put,
+  type QueryValue,
+  type RequestContext,
+  Route,
+  SetParameterProvider,
+  WebsocketHandler,
+  WriteStream,
+} from "@antelopejs/interface-api";
+
+type Genre = "novel" | "essay";
+
+interface Author {
+  name: string;
+  born?: number;
+}
+
+interface Book {
+  id: string;
+  genre: Genre;
+  author: Author;
+  addedAt: Date;
+  sequels: Book[];
+}
+
+interface Cycle {
+  year: number;
+}
+
+interface Session {
+  reader: string;
+  locale: string | string[] | undefined;
+}
+
+const EPOCH = new Date(0);
+
+function bookOf(id: string): Book {
+  const author = { name: "Jane Austen", born: 1775 };
+  return { id, genre: "novel", author, addedAt: EPOCH, sequels: [] };
+}
+
+let isClosed = false;
+
+export function close(): void {
+  isClosed = true;
+}
+
+/** Answers `false` before its last `return`, so its answer is not always true. */
+function isCycle(key: string): boolean {
+  for (const digit of key) {
+    if (digit < "0" || digit > "9") {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Reads the credential without a declared source, as a library guard does. */
+const Reader = MakeParameterDecorator(
+  (target, key, index, options?: { mustOwn?: boolean }) =>
+    SetParameterProvider(target, key, index, (context) => {
+      const { authorization } = context.rawRequest.headers;
+      const reader = authorization?.replace("Bearer ", "");
+      assert(reader, 401, "Sign in first");
+      if (options?.mustOwn) {
+        assert(reader === "ada", 403, "Owners only");
+      }
+      const locale = context.rawRequest.headers["x-locale"];
+      return { reader, locale } satisfies Session;
+    }),
+);
+
+function isText(value: unknown): value is string {
+  return typeof value === "string";
+}
+
+function isNumber(value: unknown): value is number {
+  return typeof value === "number";
+}
+
+function parseRating(body: { stars?: unknown; note?: unknown }) {
+  assert(isNumber(body.stars), 400, "Stars must be a number");
+  assert(isText(body.note), 422, "A note must be a text");
+  return { stars: body.stars, note: body.note };
+}
+
+export class ShelfController extends Controller("/shelf") {
+  @Get("books")
+  list(
+    @Parameter("genre", "query") _genre: QueryValue,
+    @MultiParameter("author") _authors: string[],
+  ) {
+    return { total: 1, books: [bookOf("emma")] };
+  }
+
+  @Get("books/:id")
+  read(@Parameter("id") id: string): Book | HTTPResult {
+    return id === "emma" ? bookOf(id) : new HTTPResult(404, { missing: id });
+  }
+
+  @Put("books/:bookId")
+  replace(
+    @Reader({ mustOwn: true }) _session: Session,
+    @JSONBody() body: Author,
+  ): Author {
+    return body;
+  }
+
+  @Post("ratings")
+  rate(@Reader() _session: Session, @JSONBody() body: unknown) {
+    return parseRating(body ?? {});
+  }
+
+  @Get("cycles/:key")
+  cycle(@Parameter("key") key: string): Cycle {
+    assert(isCycle(key), 400, "Not a cycle");
+    if (isClosed) {
+      throw new HTTPResult(503, "Closed");
+    }
+    return { year: Number(key) };
+  }
+
+  @Get("search")
+  search(@Context() context: RequestContext): string {
+    const { searchParams } = context.url;
+    const page = searchParams.get("page");
+    const filters = [...searchParams.entries()].filter(([name]) =>
+      name.startsWith("filter_"),
+    );
+    return `${page} ${filters.length}`;
+  }
+
+  @Get("export")
+  export(@WriteStream("text/csv") out: PassThrough) {
+    out.end("emma\n");
+  }
+
+  @Delete("books/:id")
+  remove() {
+    return new HTTPResult(204);
+  }
+
+  @Put("echo")
+  echo(@JSONBody() body: unknown) {
+    return body;
+  }
+
+  @Get("files/::path")
+  file() {}
+
+  @Route("handler", "any", "any-method")
+  anyMethod() {}
+
+  @WebsocketHandler("live")
+  live() {}
+}

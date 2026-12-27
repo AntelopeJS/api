@@ -1,0 +1,210 @@
+diff --git a/dist/controller.d.ts b/dist/controller.d.ts
+index 07a98f0633aced0228865a6280ba35be408c2a8c..d970bc190c0b32ba9367bb56d6558cd40f300d81 100644
+--- a/dist/controller.d.ts
++++ b/dist/controller.d.ts
+@@ -106,6 +106,21 @@ export type ParameterProvider<Value = unknown, Context extends RequestContext =
+  * @returns Value passed to next modifier or handler
+  */
+ export type ParameterModifier<Next = unknown> = (context: RequestContext, previous: unknown) => Next;
++/**
++ * What a parameter provider reads from the request, or the content type of the
++ * response stream it opens. A provider is an opaque function, so a tool that
++ * describes the routes, such as an OpenAPI generator, reads this instead. No
++ * request handling depends on it.
++ */
++export type ParameterSource = {
++    readonly in: "param" | "query" | "header";
++    readonly name: string;
++    /** Whether the provider reads every value of that name, as an array. */
++    readonly multiple?: boolean;
++} | {
++    readonly in: "body" | "response";
++    readonly contentType: string;
++};
+ /**
+  * Combination of a parameter provider and zero or more parameter modifiers.
+  */
+@@ -115,6 +130,11 @@ export interface ComputedParameter {
+      * subtype is stored here after `ControllerMeta.setProvider` widens it.
+      */
+     provider?: ParameterProvider;
++    /**
++     * What the provider reads; undefined when the decorator that set the
++     * provider declares nothing.
++     */
++    source?: ParameterSource;
+     modifiers: ParameterModifier[];
+ }
+ /**
+@@ -170,9 +190,11 @@ export declare class ControllerMeta {
+      * @param key Handler key or Property key
+      * @param param If used on a handler, parameter index
+      * @param provider Parameter provider
++     * @param source What the provider reads; it replaces the source of the
++     * provider set before, even when omitted
+      * @template Context Request context the provider reads
+      */
+-    setProvider<Context extends RequestContext = RequestContext>(key: PropertyKey, param: number | undefined, provider: ParameterProvider<unknown, Context>): void;
++    setProvider<Context extends RequestContext = RequestContext>(key: PropertyKey, param: number | undefined, provider: ParameterProvider<unknown, Context>, source?: ParameterSource): void;
+     /**
+      * Adds a parameter modifier to the ComputedParameter on the given key
+      *
+diff --git a/dist/controller.js b/dist/controller.js
+index 5f4ae028b9364d7cc710ab12ec9f3aafb30439fd..7c80e2b601dcb526b77770f50b788de8bd608650 100644
+--- a/dist/controller.js
++++ b/dist/controller.js
+@@ -98,12 +98,15 @@ class ControllerMeta {
+      * @param key Handler key or Property key
+      * @param param If used on a handler, parameter index
+      * @param provider Parameter provider
++     * @param source What the provider reads; it replaces the source of the
++     * provider set before, even when omitted
+      * @template Context Request context the provider reads
+      */
+-    setProvider(key, param, provider) {
++    setProvider(key, param, provider, source) {
++        const computed = this.getComputedParameter(key, param);
+         // SAFETY: Context names the slots that the caller's controller decorator or prefix handler sets on the request before this provider runs, and computeParameter passes that same request object, so the provider receives the Context it declared.
+-        this.getComputedParameter(key, param).provider =
+-            provider;
++        computed.provider = provider;
++        computed.source = source;
+     }
+     /**
+      * Adds a parameter modifier to the ComputedParameter on the given key
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index f7673b5422da3de5431f2bc63714249389bd206e..8acc7a296e56c801c2c4ecde5be686085792eca1 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -65,3 +65,4 @@ export import IsHTTPResult = httpResult.IsHTTPResult;
+ export import getRequestPrincipal = principal.getRequestPrincipal;
+ export import runWithRequestPrincipal = principal.runWithRequestPrincipal;
+ export type { QueryDecorator, QueryValue } from "./parameter-decorators";
++export type { ParameterSource } from "./controller";
+diff --git a/dist/parameter-decorators.d.ts b/dist/parameter-decorators.d.ts
+index 53cad37f70e24522d7a085d85b3de17b3981d93f..a3c3ae24051edbff15a0302dbde845a5857e9022 100644
+--- a/dist/parameter-decorators.d.ts
++++ b/dist/parameter-decorators.d.ts
+@@ -1,5 +1,5 @@
+ import { type DecoratorTarget, type ParameterDecorator, type PropertyDecorator } from "@antelopejs/interface-core/decorators";
+-import { type ParameterModifier, type ParameterProvider, type RequestContext } from "./controller";
++import { type ParameterModifier, type ParameterProvider, type ParameterSource, type RequestContext } from "./controller";
+ /**
+  * Set the ParameterProvider on a Handler or Property.
+  *
+@@ -8,6 +8,9 @@ import { type ParameterModifier, type ParameterProvider, type RequestContext } f
+  * @param key Handler key or Property key
+  * @param index If used on a handler, parameter index
+  * @param provider ParameterProvider
++ * @param source What the provider reads, for the tools that describe the
++ * routes; omit it when the provider reads none of the {@link ParameterSource}
++ * places
+  * @template Context Request context the provider reads, when a controller
+  * decorator sets its own slot on the request
+  *
+@@ -25,7 +28,7 @@ import { type ParameterModifier, type ParameterProvider, type RequestContext } f
+  * );
+  * ```
+  */
+-export declare function SetParameterProvider<Context extends RequestContext = RequestContext>(target: DecoratorTarget, key: PropertyKey, index: number | undefined, provider: ParameterProvider<unknown, Context>): void;
++export declare function SetParameterProvider<Context extends RequestContext = RequestContext>(target: DecoratorTarget, key: PropertyKey, index: number | undefined, provider: ParameterProvider<unknown, Context>, source?: ParameterSource): void;
+ /**
+  * Add a ParameterModifier on a Handler or Property.
+  *
+@@ -305,5 +308,5 @@ export declare const Connection: () => PropertyDecorator & ParameterDecorator;
+  * }
+  * ```
+  */
+-export declare const MultiParameter: (name: string, source?: "header" | "query" | undefined) => PropertyDecorator & ParameterDecorator;
++export declare const MultiParameter: (name: string, source?: "query" | "header" | undefined) => PropertyDecorator & ParameterDecorator;
+ export {};
+diff --git a/dist/parameter-decorators.js b/dist/parameter-decorators.js
+index 319e2b8c765bafaee15d8652d11f61118e994102..fdfaf54cabc9bda758b54b56baf28f08477ec4f3 100644
+--- a/dist/parameter-decorators.js
++++ b/dist/parameter-decorators.js
+@@ -17,6 +17,9 @@ const controller_1 = require("./controller");
+  * @param key Handler key or Property key
+  * @param index If used on a handler, parameter index
+  * @param provider ParameterProvider
++ * @param source What the provider reads, for the tools that describe the
++ * routes; omit it when the provider reads none of the {@link ParameterSource}
++ * places
+  * @template Context Request context the provider reads, when a controller
+  * decorator sets its own slot on the request
+  *
+@@ -34,8 +37,8 @@ const controller_1 = require("./controller");
+  * );
+  * ```
+  */
+-function SetParameterProvider(target, key, index, provider) {
+-    (0, interface_core_1.GetMetadata)(target.constructor, controller_1.ControllerMeta).setProvider(key, index, provider);
++function SetParameterProvider(target, key, index, provider, source) {
++    (0, interface_core_1.GetMetadata)(target.constructor, controller_1.ControllerMeta).setProvider(key, index, provider, source);
+ }
+ /**
+  * Add a ParameterModifier on a Handler or Property.
+@@ -62,6 +65,8 @@ function SetParameterProvider(target, key, index, provider) {
+ function AddParameterModifier(target, key, index, transformer) {
+     (0, interface_core_1.GetMetadata)(target.constructor, controller_1.ControllerMeta).addModifier(key, index, transformer);
+ }
++const ANY_CONTENT_TYPE = "*/*";
++const DEFAULT_STREAM_CONTENT_TYPE = "text/plain";
+ /**
+  * Parameter Provider: Request Body.
+  *
+@@ -80,7 +85,7 @@ function AddParameterModifier(target, key, index, transformer) {
+  * }
+  * ```
+  */
+-exports.RawBody = (0, decorators_1.MakeParameterAndPropertyDecorator)((target, key, param, limit = body_1.DEFAULT_REQUEST_BODY_LIMIT) => SetParameterProvider(target, key, param, (context) => (0, body_1.ReadBody)(context, limit)));
++exports.RawBody = (0, decorators_1.MakeParameterAndPropertyDecorator)((target, key, param, limit = body_1.DEFAULT_REQUEST_BODY_LIMIT) => SetParameterProvider(target, key, param, (context) => (0, body_1.ReadBody)(context, limit), { in: "body", contentType: ANY_CONTENT_TYPE }));
+ /**
+  * Parameter Provider: JSON Request Body.
+  *
+@@ -110,7 +115,7 @@ exports.JSONBody = (0, decorators_1.MakeParameterAndPropertyDecorator)((target,
+             return parsed;
+         }
+         throw new Error("Unable to parse JSON: Invalid body type");
+-    }));
++    }), { in: "body", contentType: "application/json" });
+ });
+ /**
+  * Parameter Provider: Streamed Request Body.
+@@ -128,7 +133,10 @@ exports.JSONBody = (0, decorators_1.MakeParameterAndPropertyDecorator)((target,
+  * }
+  * ```
+  */
+-exports.BodyStream = (0, decorators_1.MakeParameterAndPropertyDecorator)((target, key, param) => SetParameterProvider(target, key, param, (context) => (0, body_1.StreamBody)(context)));
++exports.BodyStream = (0, decorators_1.MakeParameterAndPropertyDecorator)((target, key, param) => SetParameterProvider(target, key, param, (context) => (0, body_1.StreamBody)(context), {
++    in: "body",
++    contentType: ANY_CONTENT_TYPE,
++}));
+ /**
+  * Parameter Provider: Request Parameter.
+  *
+@@ -179,7 +187,7 @@ exports.Parameter = (0, decorators_1.MakeParameterAndPropertyDecorator)((target,
+                 return Array.isArray(val2) ? val2[0] : val2;
+             }
+         }
+-    });
++    }, { in: source, name });
+ });
+ /**
+  * Parameter Provider: Request Context.
+@@ -236,7 +244,7 @@ exports.Result = (0, decorators_1.MakeParameterDecorator)((target, key, param) =
+  * }
+  * ```
+  */
+-exports.WriteStream = (0, decorators_1.MakeParameterDecorator)((target, key, param, type) => SetParameterProvider(target, key, param, (context) => context.response.getWriteStream(type)));
++exports.WriteStream = (0, decorators_1.MakeParameterDecorator)((target, key, param, type) => SetParameterProvider(target, key, param, (context) => context.response.getWriteStream(type), { in: "response", contentType: type ?? DEFAULT_STREAM_CONTENT_TYPE }));
+ /**
+  * Parameter Modifier: Generic Transformer.
+  *
+@@ -338,6 +346,6 @@ exports.MultiParameter = (0, decorators_1.MakeParameterAndPropertyDecorator)((ta
+                 return Array.isArray(val) ? val : val ? [val] : [];
+             }
+         }
+-    });
++    }, { in: source, name, multiple: true });
+ });
+ //# sourceMappingURL=parameter-decorators.js.map
