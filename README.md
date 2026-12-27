@@ -154,13 +154,28 @@ export function stop(): void {}
 
 ## OpenAPI document
 
-`antelope-openapi` writes the OpenAPI 3.1 document of a module. It runs at build time, on the TypeScript source and the built files, and starts no server. Build the module with `sourceMap: true`, then run the command in its directory:
+`antelope-openapi` writes the OpenAPI 3.1 document of a module, which a client generator such as `@hey-api/openapi-ts` can read. It runs at build time, on the TypeScript source and the built files, and starts no server.
+
+In the module that declares the routes, add this package as a development dependency:
 
 ```bash
-antelope-openapi --entry dist/index.js --out openapi.json
+pnpm add -D @antelopejs/api
 ```
 
-`--module` names another directory, and `--tsconfig` another TypeScript project. The command loads the entry, so the entry must declare its routes when it loads. It needs `typescript`, which the module already has as a development dependency.
+Set `sourceMap: true` in the module's `tsconfig.json`, build the module, then run the command in its directory:
+
+```bash
+pnpm exec antelope-openapi
+```
+
+| Option       | Default                  | Description                           |
+| ------------ | ------------------------ | ------------------------------------- |
+| `--module`   | the current directory    | The module to describe.               |
+| `--entry`    | `main` in `package.json` | The built file that declares routes.  |
+| `--tsconfig` | `tsconfig.json`          | The TypeScript project of the module. |
+| `--out`      | `openapi.json`           | The document to write.                |
+
+The command loads the entry, so the entry must declare its routes when it loads, and any other code at its top level runs too. The module needs `typescript` and `@antelopejs/interface-api` 0.4.2 or later. With an older interface, the command stops with an error.
 
 The document describes, for each route:
 
@@ -169,13 +184,21 @@ The document describes, for each route:
 - The answers, from what the handler returns and from each `HTTPResult` that its code, its guards and its prefix and postfix handlers can throw or return.
 - The credential, when the code reads the `Authorization` header.
 
-The `x-undescribed` list names what a route holds that the document leaves out, and why:
+### Limits of the document
+
+The `x-undescribed` list of the document names what it leaves out of a route, and why:
 
 - WebSocket routes, routes with a `::` catch-all segment, and routes registered for any method.
-- A parameter that the code reads by a computed name.
+- A parameter that the code reads by a computed name, and a request that the code hands to a function the command cannot follow.
 - A body or an answer whose type is `unknown`.
 
-Two kinds of answer stay out of both the document and the list: an error that is no `HTTPResult`, which the server answers with `500`, and an error that another module throws, such as the provider of an interface function that a guard calls.
+The list does not name these limits:
+
+- An error that another module throws is missing, such as a `403` from the provider of an interface function that a guard calls.
+- An error that is not an `HTTPResult` is missing. The server answers it with `500`.
+- A field that the code reads from an `unknown` body is always optional, even when the code refuses a body without it.
+- A field declared `unknown` accepts any value, in a body as in an answer. So does the repeated part of a union that contains itself, such as a type for any JSON value.
+- An answer can be one that the route never gives, because the command keeps both sides of a condition it cannot decide.
 
 ## Documentation
 

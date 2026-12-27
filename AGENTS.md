@@ -6,6 +6,7 @@ The HTTP and WebSocket server module of AntelopeJS, published as `@antelopejs/ap
 
 - `src/index.ts` is the module entry (`provide`, `construct`, `start`, `stop`, `destroy`); `src/implementations/api` binds the interface-api proxies, and `src/middlewares/cors.ts` holds CORS.
 - `src/config-vars.ts` compiles to `dist/config-vars.js`, which `antelopeJs.configVarsFile` names. Tools load it by path without starting the project to resolve `${@api.API_PORT}`, `${@api.API_LOCAL_BASE_URL}` and `${@api.API_PUBLIC_BASE_URL}`, so keep it a pure function of the module config. Renaming a config var, or the `configVarsFile` entry, is a breaking change.
+- `src/openapi/` is the `antelope-openapi` command (`bin` in `package.json`), a build-time tool that the server never loads. `cli.ts` loads the built module, `loaded-code.ts` asks V8 where each handler is, `evaluator.ts` and `trace.ts` follow its source, and `document.ts` writes the result. `src/test/openapi-routes.ts` holds one route for each thing it reads.
 - `playground/` is a pnpm workspace package: a project that loads this module from `..`. It is not part of the published package.
 
 ## Versioning
@@ -16,7 +17,7 @@ The HTTP and WebSocket server module of AntelopeJS, published as `@antelopejs/ap
 ## Tests
 
 - The suites live in `src/test` and compile with the package. `pnpm test` builds `dist` once, then `ajs module test .` (from the `@antelopejs/core` devDependency) loads `src/test/antelope.test.ts`, the `antelopeJs.test` config, which runs `dist/test` against a server on `127.0.0.1:5010`. That port must be free. `pnpm run checks` runs them.
-- `pnpm run checks` does not run the playground. Run it with `pnpm dev` (`ajs project run -w -p playground`); it also serves on port 5010.
+- `pnpm run checks` does not run the playground. Run it with `pnpm dev` (`ajs project run -w -p playground`); it also serves on port 5010. After a change to `src/openapi/`, run `pnpm openapi`: it calls the playground with a client generated from its document.
 
 <!-- antelopejs-guardrails:start -->
 <!-- Managed by @antelopejs/tooling-configs. `antelopejs-sync` rewrites everything between these markers; write repository-specific guidance outside them. -->

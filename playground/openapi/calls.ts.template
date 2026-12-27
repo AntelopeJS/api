@@ -51,10 +51,12 @@ async function callAll(): Promise<void> {
   const born: number | undefined = one.data?.authors[0].born;
   assert.strictEqual(born, 1817);
 
-  const none = await read({ path: { id: "nope" } });
-  check('read({ path: { id: "nope" } })', none, 404, { missing: "nope" });
+  const none = await read({ path: { id: "café/no 1" } });
+  check('read({ path: { id: "café/no 1" } })', none, 404, {
+    missing: "café/no 1",
+  });
   const missing: string | undefined = none.error?.missing;
-  assert.strictEqual(missing, "nope");
+  assert.strictEqual(missing, "café/no 1");
 
   const essays = await list({
     query: { genre: "essay", author: ["Henry David Thoreau", "Montaigne"] },

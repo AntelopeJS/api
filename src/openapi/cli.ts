@@ -3,7 +3,7 @@ import { parseArgs } from "node:util";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import type { RouteHandler } from "@antelopejs/interface-api";
+import type { ControllerMeta, RouteHandler } from "@antelopejs/interface-api";
 
 import { LoadedCode } from "./loaded-code";
 import { SourceCode } from "./source-code";
@@ -23,6 +23,7 @@ interface Manifest {
 }
 
 interface ApiInterface {
+  ControllerMeta: typeof ControllerMeta;
   getRegisteredRouteHandlers(): Array<{ handler: RouteHandler }>;
 }
 
@@ -43,9 +44,19 @@ function isApiInterface(value: unknown): value is ApiInterface {
   return (
     typeof value === "object" &&
     value !== null &&
+    "ControllerMeta" in value &&
+    typeof value.ControllerMeta === "function" &&
     "getRegisteredRouteHandlers" in value &&
     typeof value.getRegisteredRouteHandlers === "function"
   );
+}
+
+/** Whether the interface keeps what a parameter decorator says it reads. Without it, a body or a path parameter looks like any other read. */
+function keepsSources(api: ApiInterface): boolean {
+  const meta = new api.ControllerMeta(class {});
+  const source = { in: "query", name: "probe" } as const;
+  meta.setProvider("probe", undefined, () => undefined, source);
+  return meta.computed_props.probe.source !== undefined;
 }
 
 function readManifest(directory: string): Manifest {
@@ -79,6 +90,11 @@ function generate(): void {
   const api: unknown = load("@antelopejs/interface-api");
   if (!isApiInterface(api)) {
     throw new Error(`${directory} loads no @antelopejs/interface-api`);
+  }
+  if (!keepsSources(api)) {
+    throw new Error(
+      `${directory} needs @antelopejs/interface-api 0.4.2 or later`,
+    );
   }
   const document = new DocumentWriter(
     api.getRegisteredRouteHandlers().map(({ handler }) => handler),
