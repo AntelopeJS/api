@@ -33,16 +33,20 @@ interface ReadParameter {
   facts: Facts;
 }
 
+/** The methods that stand for every method, as the route table reads them. */
+const ANY_METHOD = new Set(["", "*", "any"]);
+
 /** Whether a middleware location covers the location of a route. */
 function covers(middleware: RouteHandler, handler: RouteHandler): boolean {
   const method = middleware.method.toLowerCase();
   const isSameMethod =
-    method === "any" || method === handler.method.toLowerCase();
+    ANY_METHOD.has(method) || method === handler.method.toLowerCase();
   const [prefix, location] = [middleware, handler].map((route) =>
     route.location.split("/").filter((part) => part),
   );
   return (
     isSameMethod &&
+    prefix.length <= location.length &&
     prefix.every(
       (part, index) => part.startsWith(":") || part === location[index],
     )

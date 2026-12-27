@@ -17,6 +17,8 @@ const LOCALE = {
 
 const TOO_LARGE = { description: "Payload Too Large", content: PLAIN };
 
+const TOO_MANY = { description: "Too many requests", content: PLAIN };
+
 const SIGN_IN = { description: "Sign in first", content: PLAIN };
 
 function json(schema: Schema) {
@@ -252,5 +254,13 @@ describe("antelope-openapi, around a route", () => {
     for (const path of Object.keys(documentOf().paths)) {
       assert.match(path, /^(?:\/[^/]+)+$/);
     }
+  });
+
+  it("gives a route the prefixes that run before it, and no longer one", () => {
+    const { responses } = operationOf("get", "/branches");
+    assert.deepEqual(responses, {
+      200: { description: "OK", content: PLAIN },
+      429: TOO_MANY,
+    });
   });
 });

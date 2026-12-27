@@ -11,6 +11,7 @@ import {
   MultiParameter,
   Parameter,
   Post,
+  Prefix,
   Put,
   type QueryValue,
   type RequestContext,
@@ -287,6 +288,30 @@ export class LoansController extends Controller("/loans") {
   @Get("member")
   member(@Member() member: string): string {
     return member;
+  }
+}
+
+export class BranchesController extends Controller("/branches") {
+  @Prefix("any", ":branch")
+  open(@Parameter("x-branch-key", "header") key: string | undefined): void {
+    assert(key, 403, "No branch key");
+  }
+
+  @Prefix("*", "")
+  limit(): void {
+    if (isClosed) {
+      throw new HTTPResult(429, "Too many requests");
+    }
+  }
+
+  @Get("")
+  all(): string {
+    return "all";
+  }
+
+  @Get(":branch/loans")
+  loans(): string {
+    return "loans";
   }
 }
 
