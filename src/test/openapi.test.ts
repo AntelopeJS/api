@@ -230,4 +230,14 @@ describe("antelope-openapi, from names and patterns", () => {
       },
     });
   });
+
+  it("reads a quoted name without its quotes", () => {
+    const { parameters } = operationOf("get", "/loans/locale");
+    assert.deepEqual(parameters, [LOCALE]);
+    const { responses } = operationOf("post", "/loans/actions");
+    assert.deepEqual(responses[409], {
+      description: "Already given back",
+      content: PLAIN,
+    });
+  });
 });

@@ -24,6 +24,7 @@ import {
   parametersOf,
   propertyOf,
   type SourceCode,
+  textOfName,
 } from "./source-code";
 import {
   ABSENT,
@@ -241,7 +242,7 @@ export class Evaluator {
     }
     const keys = value.node.properties.map((property) =>
       property.name && !ts.isComputedPropertyName(property.name)
-        ? property.name.getText()
+        ? textOfName(property.name)
         : undefined,
     );
     const known = keys.filter((key): key is string => key !== undefined);
@@ -355,7 +356,7 @@ export class Evaluator {
         if (found?.kind !== "absent") {
           return found;
         }
-      } else if (property.name?.getText() === name) {
+      } else if (property.name && textOfName(property.name) === name) {
         return this.valueOfProperty(property, scope, depth + 1);
       }
     }

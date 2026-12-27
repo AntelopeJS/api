@@ -104,9 +104,16 @@ export function isWithin(node: ts.Node, outer: ts.Node): boolean {
   return ts.findAncestor(node, (ancestor) => ancestor === outer) !== undefined;
 }
 
+/** The name a property has at run time: `x-locale` for `{ "x-locale": value }`. */
+export function textOfName(name: ts.PropertyName | ts.BindingName): string {
+  return ts.isStringLiteralLike(name) || ts.isNumericLiteral(name)
+    ? name.text
+    : name.getText();
+}
+
 /** The property a pattern element reads: `name` in `{ name: other }`. */
 export function propertyOf(element: ts.BindingElement): string {
-  return (element.propertyName ?? element.name).getText();
+  return textOfName(element.propertyName ?? element.name);
 }
 
 /** The parameters a call fills, without the `this` that TypeScript erases. */

@@ -205,6 +205,14 @@ interface Folder {
   name: string;
 }
 
+/** What it does with a loan, by a name that is no identifier. */
+const LOAN_ACTIONS = {
+  renew: () => "renewed",
+  "give-back": () => {
+    throw new HTTPResult(409, "Already given back");
+  },
+};
+
 /** A Standard Schema validator that writes itself as `#` where it recurs, as Zod does. */
 const FOLDER = {
   "~standard": {
@@ -243,8 +251,19 @@ export class LoansController extends Controller("/loans") {
     return "kept";
   }
 
+  @Post("actions")
+  act(@JSONBody() body: { action: keyof typeof LOAN_ACTIONS }): string {
+    return LOAN_ACTIONS[body.action]();
+  }
+
   @Post("notes")
   note(this: LoansController, @JSONBody() body: Folder): string {
     return body.name;
+  }
+
+  @Get("locale")
+  locale(@Context() context: RequestContext): string {
+    const { "x-locale": locale } = context.rawRequest.headers;
+    return String(locale);
   }
 }
