@@ -5,6 +5,7 @@ import { tracingChannel } from "node:diagnostics_channel";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import {
   Controller as ControllerBase,
+  HTTPResult,
   type RouteHandler,
 } from "@antelopejs/interface-api";
 
@@ -15,8 +16,10 @@ import type { HttpRequestDiagnostics } from "../diagnostics";
 
 const TEST_HOST = "127.0.0.1";
 const FAILURE = new Error("handler failed");
+const REFUSAL = new HTTPResult(403, "Forbidden");
 const ORDER_ID = "http-diagnostics-order";
 const BROKEN_ID = "http-diagnostics-broken";
+const REFUSED_ID = "http-diagnostics-refused";
 
 class ShopController extends ControllerBase("/diagnostics") {
   async order(this: void) {
@@ -27,6 +30,11 @@ class ShopController extends ControllerBase("/diagnostics") {
   async broken(this: void) {
     await nextTurn();
     throw FAILURE;
+  }
+
+  async refused(this: void) {
+    await nextTurn();
+    throw REFUSAL;
   }
 }
 
@@ -84,9 +92,10 @@ describe("HTTP request diagnostics channel", () => {
     const address = server.address();
     assert(isAddressInfo(address));
     origin = `http://${TEST_HOST}:${address.port}`;
-    const { order, broken } = ShopController.prototype;
+    const { order, broken, refused } = ShopController.prototype;
     register(ORDER_ID, "/diagnostics/orders/:id", order);
     register(BROKEN_ID, "/diagnostics/broken", broken);
+    register(REFUSED_ID, "/diagnostics/refused", refused);
   });
 
   beforeEach(() => {
@@ -101,6 +110,7 @@ describe("HTTP request diagnostics channel", () => {
   after(async () => {
     routesProxy.unregister(ORDER_ID);
     routesProxy.unregister(BROKEN_ID);
+    routesProxy.unregister(REFUSED_ID);
     await new Promise((resolve) => server.close(resolve));
   });
 
@@ -148,6 +158,12 @@ describe("HTTP request diagnostics channel", () => {
       ]),
     );
     assert.strictEqual(messageOf("error")?.error, FAILURE);
+  });
+
+  it("reports a thrown HTTPResult as an error, though it is the answer", async () => {
+    assert.equal(await statusOf("/diagnostics/refused"), 403);
+
+    assert.strictEqual(messageOf("error")?.error, REFUSAL);
   });
 
   it("publishes a request no route matches, without a route", async () => {
