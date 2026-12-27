@@ -67,17 +67,28 @@ function segmentMatchingCases(): void {
     });
   });
 
-  it("keeps URL-encoded captures unchanged", async () => {
+  it("decodes each capture once, after the segments matched", async () => {
     register(
       "compiled-encoded",
       { mode: "handler", method: "get", location: "/compiled/encoded/:value" },
       ({ routeParameters }) => routeParameters.value,
     );
+    register(
+      "compiled-encoded-rest",
+      { mode: "handler", method: "get", location: "/compiled/rest/::path" },
+      ({ routeParameters }) => routeParameters.path,
+    );
+    const answerTo = async (path: string) => (await request(path)).body;
 
     assert.equal(
-      (await request("/compiled/encoded/caf%C3%A9%20cr%C3%A8me")).body,
-      "caf%C3%A9%20cr%C3%A8me",
+      await answerTo("/compiled/encoded/caf%C3%A9%20cr%C3%A8me"),
+      "caf\u00e9 cr\u00e8me",
     );
+    assert.equal(await answerTo("/compiled/encoded/a%2Fb"), "a/b");
+    assert.equal(await answerTo("/compiled/encoded/100%2525"), "100%25");
+    assert.equal(await answerTo("/compiled/encoded/a+b"), "a+b");
+    assert.equal(await answerTo("/compiled/encoded/%E9%20"), "%E9%20");
+    assert.equal(await answerTo("/compiled/rest/a%20b/c%2Fd"), "a b/c/d");
   });
 
   it("backtracks across concurrent dynamic routes", async () => {
@@ -212,11 +223,11 @@ function parameterIsolationCases(): void {
       observe,
     );
 
-    await request("/compiled/modes/value");
+    await request("/compiled/modes/a%20value");
 
     assert.deepEqual(
       parameters.map(({ id }) => id),
-      ["value", "value", "value", "value"],
+      ["a value", "a value", "a value", "a value"],
     );
     assert.equal(new Set(parameters).size, 4);
   });
