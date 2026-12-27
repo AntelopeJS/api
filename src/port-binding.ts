@@ -41,7 +41,7 @@ const MAX_PORT = 65535;
 
 export function resolveRequestedPort(config: ServerConfig): number {
   const rawPort = config.port ?? DEFAULT_HTTP_PORT;
-  const port = Number(rawPort);
+  const port = String(rawPort).trim() === "" ? Number.NaN : Number(rawPort);
   if (!Number.isInteger(port) || port < RANDOM_PORT || port > MAX_PORT) {
     throw new Error(
       `Invalid ${config.protocol} server port: ${JSON.stringify(rawPort)}`,
