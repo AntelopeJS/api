@@ -124,6 +124,59 @@ A module that fails to start at launch ends the project. The module answers `503
 
 `GET /_live` answers `200` whenever the port accepts connections. Use it as the liveness probe, and use a normal route as the readiness probe.
 
+### Request diagnostics channel
+
+The module publishes each HTTP request on `antelopejs.http.request`, a [`TracingChannel`](https://nodejs.org/api/diagnostics_channel.html#class-tracingchannel) of `node:diagnostics_channel`. A tracing or metrics tool subscribes to it to learn which route answers. The channel needs no configuration. To send the requests to an OpenTelemetry collector, follow [Tracing](https://framework.antelopejs.com/docs/guides/tracing).
+
+```typescript
+import { tracingChannel } from "node:diagnostics_channel";
+
+interface HttpRequest {
+  method: string;
+  route?: {
+    location: string;
+    controller: string;
+    handler: string;
+    module?: string;
+  };
+  error?: unknown;
+}
+
+const requests = tracingChannel<HttpRequest, HttpRequest>(
+  "antelopejs.http.request",
+);
+
+requests.subscribe({
+  start({ method, route }) {
+    console.log(method, route?.location ?? "no route");
+  },
+  end() {},
+  asyncStart() {},
+  asyncEnd() {},
+  error({ route, error }) {
+    console.error(route?.location ?? "no route", error);
+  },
+});
+```
+
+Every event of a request carries the same message:
+
+| Field              | Value                                                                                     |
+| ------------------ | ----------------------------------------------------------------------------------------- |
+| `method`           | The method the client sent. It is `HEAD` for a `HEAD` request that a `GET` route answers. |
+| `route`            | The route that answers, or `undefined` when none matches, as for a CORS preflight.        |
+| `route.location`   | Where the route is registered, such as `/orders/:id`.                                     |
+| `route.controller` | The class name of the controller.                                                         |
+| `route.handler`    | The name of the handler method.                                                           |
+| `route.module`     | The ID of the module that registered the route, or `undefined` when it is unknown.        |
+| `error`            | What the route threw. Only the `error` event and the events after it carry it.            |
+
+`start` comes before the first prefix handler, and `asyncEnd` after the last postfix handler. Monitors run and the answer goes out after `asyncEnd`, so the time between the two events is not the response time.
+
+The channel publishes `error` when a prefix handler, the route's handler or a postfix handler throws. An `HTTPResult` thrown on purpose, such as a `403`, counts too, so check the value before you report a failure. An `HTTPResult` that a handler returns is not an error, whatever its status.
+
+The channel does not publish WebSocket connections, or requests that the [startup gate](#startup-gate) answers, `GET /_live` included.
+
 ## Quick start
 
 In the module that serves the routes, add the interface.
