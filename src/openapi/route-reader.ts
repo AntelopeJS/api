@@ -82,9 +82,12 @@ export class RouteReader {
       handler,
       callback,
       facts,
-      sources: parameters.flatMap(({ parameter: { source } }) =>
-        source ? [source] : [],
-      ),
+      sources: [
+        ...parameters.flatMap(({ parameter: { source } }) =>
+          source ? [source] : [],
+        ),
+        ...this.middlewareReads(handler),
+      ],
       unread: [
         ...[...own.unread].map((reason) => `handler: ${reason}`),
         ...parameters.flatMap(({ label, facts: { unread } }) =>
@@ -157,14 +160,29 @@ export class RouteReader {
     return facts;
   }
 
+  /** The prefix and postfix handlers that run around a route. */
+  private middlewaresOf(handler: RouteHandler): RouteHandler[] {
+    return this.handlers.filter(
+      (middleware) =>
+        (middleware.mode === "prefix" || middleware.mode === "postfix") &&
+        covers(middleware, handler),
+    );
+  }
+
+  /** The query parameters and headers that the middlewares around a route declare. */
+  private middlewareReads(handler: RouteHandler): ParameterSource[] {
+    return this.middlewaresOf(handler).flatMap((middleware) =>
+      this.readParameters(middleware).flatMap(({ parameter: { source } }) =>
+        source?.in === "query" || source?.in === "header" ? [source] : [],
+      ),
+    );
+  }
+
   /** What the prefix and postfix handlers around a route do. */
   private middlewareFacts(handler: RouteHandler): Facts {
     const facts = emptyFacts();
-    for (const middleware of this.handlers) {
-      const isAround =
-        (middleware.mode === "prefix" || middleware.mode === "postfix") &&
-        covers(middleware, handler);
-      const callback = isAround && this.functionOf(middleware.callback);
+    for (const middleware of this.middlewaresOf(handler)) {
+      const callback = this.functionOf(middleware.callback);
       if (callback) {
         const args = middleware.parameters.map((parameter) =>
           this.valueOf(parameter),

@@ -263,4 +263,17 @@ describe("antelope-openapi, around a route", () => {
       429: TOO_MANY,
     });
   });
+
+  it("describes what a prefix declares that it reads", () => {
+    const loans = operationOf("get", "/branches/{branch}/loans");
+    assert.deepEqual(loans.parameters, [
+      pathParameter("branch"),
+      { ...LOCALE, name: "x-branch-key" },
+    ]);
+    assert.deepEqual(loans.responses, {
+      200: { description: "OK", content: PLAIN },
+      403: { description: "No branch key", content: PLAIN },
+      429: TOO_MANY,
+    });
+  });
 });
