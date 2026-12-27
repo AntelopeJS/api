@@ -152,6 +152,54 @@ export function stop(): void {}
 
 `@Get()` without a location uses the method name, so the route is `/greetings/hello`. Run the project with `ajs project dev`, then call `GET http://localhost:8080/greetings/hello?name=Ada`.
 
+## OpenAPI document
+
+`antelope-openapi` writes the OpenAPI 3.1 document of a module, which a client generator such as `@hey-api/openapi-ts` can read. It runs at build time, on the TypeScript source and the built files, and starts no server.
+
+In the module that declares the routes, add this package as a development dependency:
+
+```bash
+pnpm add -D @antelopejs/api
+```
+
+Set `sourceMap: true` in the module's `tsconfig.json`, build the module, then run the command in its directory:
+
+```bash
+pnpm exec antelope-openapi
+```
+
+| Option       | Default                  | Description                           |
+| ------------ | ------------------------ | ------------------------------------- |
+| `--module`   | the current directory    | The module to describe.               |
+| `--entry`    | `main` in `package.json` | The built file that declares routes.  |
+| `--tsconfig` | `tsconfig.json`          | The TypeScript project of the module. |
+| `--out`      | `openapi.json`           | The document to write.                |
+
+The command loads the entry, so the entry must declare its routes when it loads, and any other code at its top level runs too. The module needs `typescript` and `@antelopejs/interface-api` 0.4.2 or later. With an older interface, the command stops with an error.
+
+The document describes, for each route:
+
+- The path, query and header parameters, those that a guard or the handler reads from the request included.
+- The body, from its declared type, from the validator it goes through, or from the checks the code makes on its fields.
+- The answers, from what the handler returns and from each `HTTPResult` that its code, its guards and its prefix and postfix handlers can throw or return.
+- The credential, when the code reads the `Authorization` header.
+
+### Limits of the document
+
+The `x-undescribed` list of the document names what it leaves out of a route, and why:
+
+- WebSocket routes, routes with a `::` catch-all segment, and routes registered for any method.
+- A parameter that the code reads by a computed name, and a request that the code hands to a function the command cannot follow.
+- A body or an answer whose type is `unknown`.
+
+The list does not name these limits:
+
+- An error that another module throws is missing, such as a `403` from the provider of an interface function that a guard calls.
+- An error that is not an `HTTPResult` is missing. The server answers it with `500`.
+- A field that the code reads from an `unknown` body is always optional, even when the code refuses a body without it.
+- A field declared `unknown` accepts any value, in a body as in an answer. So does the repeated part of a union that contains itself, such as a type for any JSON value.
+- An answer can be one that the route never gives, because the command keeps both sides of a condition it cannot decide.
+
 ## Documentation
 
 - [API](https://interfaces.antelopejs.com/docs/api/introduction) documents the `@antelopejs/interface-api` contract that this module implements.
@@ -165,7 +213,7 @@ export function stop(): void {}
 | Package                          | Supported | Tested with |
 | -------------------------------- | --------- | ----------- |
 | `@antelopejs/core`               | `~1.27.0` | `1.27.0`    |
-| `@antelopejs/interface-api`      | `~0.4.1`  | `0.4.1`     |
+| `@antelopejs/interface-api`      | `~0.4.2`  | `0.4.2`     |
 | `@antelopejs/interface-api-util` | `~0.4.0`  | `0.4.0`     |
 | `@antelopejs/interface-core`     | `~0.5.1`  | `0.5.6`     |
 

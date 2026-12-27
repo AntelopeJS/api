@@ -9,6 +9,8 @@ import {
   Put,
 } from "@antelopejs/interface-api";
 
+import "./library";
+
 export class PlaygroundController extends Controller("/playground") {
   @Get("/hello")
   async hello() {
