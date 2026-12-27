@@ -29,7 +29,7 @@ node .agents/skills/formal-route-tree/check.mjs --full   # 2000 scenarios
 
 The seed is fixed (`20261117`), so a run repeats. Another seed explores other scenarios: `--seed 7 --full`.
 
-Each scenario runs on a private copy of `src/route-table.ts` that the test loads again, because the module under test registers its own CORS and startup-gate handlers in the shared table. fast-check is version 3: version 4 does not typecheck under this repository's `tsconfig` (`pure-rand`'s types need `nodenext`).
+Each scenario runs on a private copy of `src/route-table.ts` that the test loads again, because the shared table holds the CORS handlers of the module under test. fast-check is version 3: version 4 does not typecheck under this repository's `tsconfig` (`pure-rand`'s types need `nodenext`).
 
 ## What the check holds to
 
@@ -42,17 +42,7 @@ Each scenario runs on a private copy of `src/route-table.ts` that the test loads
 
 ## Findings
 
-One at the sync commit, outside the property because the order is not documented: an unregistered route leaves its node in the tree, so two sibling dynamic segments (`:a` and `:b`) or two catch-alls (`::a` and `::b`) that match the same path are tried in the order their nodes were first created, not in the order of the routes registered now. In a fresh process:
-
-```js
-route("first-b", "/files/::b");
-unregisterHandler("first-b");
-route("a", "/files/::a");
-route("b", "/files/::b");
-findRouteHandler("handler", "get", ["files", "x"], "/files/x"); // answers b; a fresh tree answers a
-```
-
-A module that unregisters and registers routes again, as `ajs project run -w` does on reload, can change which of two overlapping parameter routes answers. The check runs each scenario on a fresh table, so it holds on registration order and never meets this.
+None open. `unregisterHandler` removes the nodes it leaves empty, so two sibling dynamic segments (`:a` and `:b`) or two catch-alls that match the same path are tried in the order of the routes registered now. The property never registers a route after it unregisters one, so it does not reach that order: `src/test/routing-parameters.test.ts` does.
 
 ## Scope and assumptions
 
@@ -66,7 +56,7 @@ Sync commit: `bd8056e`. Move it forward only after you confirm the check still d
 - A segment is a whole `:name` or a whole `::name`; a patterned segment such as `item-:id.json` and a catch-all with a suffix are not generated.
 - A literal holds no `/`, `:` or line terminator, because `.` of a dynamic segment does not match a line terminator and no URL path holds one.
 - A route is registered once under its id, with the default priority; priority order is not generated.
-- The check calls the route table, not the HTTP listener: how `server.ts` splits the URL, lower-cases the method and falls back from `HEAD` to `GET` is for the verify-module journeys.
+- The check calls the route table, not the HTTP listener: how `server.ts` splits the URL, lower-cases the method and falls back from `HEAD` to `GET` is for the other suites in `src/test`.
 
 ## Confirm the check can fail
 

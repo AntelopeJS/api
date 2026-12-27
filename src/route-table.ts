@@ -3,6 +3,7 @@ import { HandlerPriority } from "@antelopejs/interface-api";
 import type { RouteCallback } from "./request-context";
 import {
   compileDynamicRoute,
+  type DynamicRoute,
   type HandlerResult,
   type IndexedRouteCallback,
   RouteLevel,
@@ -130,6 +131,33 @@ function getHandler(
   );
 }
 
+/** Whether `level` holds no handler and no branch that leads to one. */
+function isEmptyLevel(level: RouteLevel): boolean {
+  return (
+    level.handlers.length === 0 &&
+    level.staticRoutes.size === 0 &&
+    level.dynamicRouteList.length === 0 &&
+    level.catchAllRoutes.length === 0
+  );
+}
+
+function removeDynamicRoute(level: RouteLevel, route: DynamicRoute): void {
+  const index = level.dynamicRouteList.indexOf(route);
+  if (index !== -1) {
+    level.dynamicRouteList.splice(index, 1);
+  }
+  for (const [part, candidate] of level.dynamicRoutes) {
+    if (candidate === route) {
+      level.dynamicRoutes.delete(part);
+      return;
+    }
+  }
+}
+
+/**
+ * Removes the handler `id` and the nodes its removal leaves empty, so sibling
+ * parameters are tried in the order of the routes registered now.
+ */
 function removeHandlerFromLevel(
   id: string,
   level: RouteLevel,
@@ -148,7 +176,7 @@ function removeHandlerFromLevel(
     return removedCount;
   }
 
-  for (const child of level.staticRoutes.values()) {
+  for (const [part, child] of level.staticRoutes) {
     const staticRemovedCount = removeHandlerFromLevel(
       id,
       child,
@@ -156,6 +184,9 @@ function removeHandlerFromLevel(
       method,
     );
     if (staticRemovedCount > 0) {
+      if (isEmptyLevel(child)) {
+        level.staticRoutes.delete(part);
+      }
       return staticRemovedCount;
     }
   }
@@ -168,11 +199,14 @@ function removeHandlerFromLevel(
       method,
     );
     if (dynamicRemovedCount > 0) {
+      if (isEmptyLevel(route.sub)) {
+        removeDynamicRoute(level, route);
+      }
       return dynamicRemovedCount;
     }
   }
 
-  for (const catchAll of level.catchAllRoutes) {
+  for (const [index, catchAll] of level.catchAllRoutes.entries()) {
     const catchAllRemovedCount = removeHandlerFromLevel(
       id,
       catchAll.level,
@@ -180,6 +214,9 @@ function removeHandlerFromLevel(
       method,
     );
     if (catchAllRemovedCount > 0) {
+      if (isEmptyLevel(catchAll.level)) {
+        level.catchAllRoutes.splice(index, 1);
+      }
       return catchAllRemovedCount;
     }
   }
@@ -191,6 +228,9 @@ function removeHandler(id: string, source: MethodTable): number {
   for (const [method, level] of source) {
     const removedCount = removeHandlerFromLevel(id, level, source, method);
     if (removedCount > 0) {
+      if (isEmptyLevel(level)) {
+        source.delete(method);
+      }
       return removedCount;
     }
   }

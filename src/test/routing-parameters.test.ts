@@ -268,6 +268,33 @@ function routeLifecycleCases(): void {
   });
 }
 
+function registrationOrderCases(): void {
+  it("tries overlapping parameters in the order of the routes registered now", async () => {
+    for (const segment of [":", "::"]) {
+      const answerWith = (id: string, name: string) =>
+        register(
+          id,
+          {
+            mode: "handler",
+            method: "get",
+            location: `/compiled/order/${segment}${name}`,
+          },
+          () => name,
+        );
+      answerWith("compiled-order-gone", "b");
+      unregisterHandler("compiled-order-gone");
+      answerWith("compiled-order-first", "a");
+      answerWith("compiled-order-second", "b");
+
+      assert.equal((await request("/compiled/order/value")).body, "a", segment);
+
+      unregisterHandler("compiled-order-first");
+      assert.equal((await request("/compiled/order/value")).body, "b", segment);
+      unregisterHandler("compiled-order-second");
+    }
+  });
+}
+
 function prototypeKeyCases(): void {
   it("routes segments named like Object.prototype keys", async () => {
     register(
@@ -375,5 +402,6 @@ describe("Compiled route parameter extraction", () => {
   segmentMatchingCases();
   parameterIsolationCases();
   routeLifecycleCases();
+  registrationOrderCases();
   prototypeKeyCases();
 });

@@ -302,7 +302,7 @@ function probeAll(
   }
 }
 
-/** Runs a scenario on a route table of its own: an unregistered route leaves its node in the tree, so the order in which sibling parameters were first created outlives the routes that created them. */
+/** Runs a scenario on a route table of its own, which holds no route but the scenario's. */
 async function runScenario(scenario: Scenario): Promise<void> {
   table = await isolatedRouteTable();
   const reference = new ReferenceRouter();
