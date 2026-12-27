@@ -42,6 +42,7 @@ const SILENT_TLS_PORT = 25610;
 const HALF_HEADERS_PORT = 25620;
 const HALF_RECORD_PORT = 25630;
 const UNREAD_REQUEST_PORT = 25640;
+const NEW_CLIENT_PORT = 25650;
 const PROMPT_PATH = `${ROUTE_ROOT}/prompt`;
 const PROMPT_REQUEST = `GET ${PROMPT_PATH} HTTP/1.1\r\nHost: ${TEST_HOST}\r\n\r\n`;
 const HALF_OF_REQUEST = PROMPT_REQUEST.length / 2;
@@ -162,7 +163,7 @@ async function measureDrain(): Promise<number> {
   return Date.now() - startedAt;
 }
 
-function assertDrainedAtOnce(drainDuration: number): void {
+function assertDrainedEarly(drainDuration: number): void {
   assert.ok(
     drainDuration < LONG_GRACE_PERIOD_MS / 2,
     `Drain took ${drainDuration} ms with a silent connection`,
@@ -176,22 +177,22 @@ describe("Draining with a connection that has sent no request", () => {
     register("handler", PROMPT_PATH, () => SLOW_RESPONSE_BODY);
   });
 
-  it("ends a connection that never sent a byte at once", async () => {
+  it("ends a connection that never sent a byte before the grace period does", async () => {
     await serve(SILENT_PORT, LONG_GRACE_PERIOD_MS);
     const socket = await connect(SILENT_PORT);
     const received = text(socket);
 
-    assertDrainedAtOnce(await measureDrain());
+    assertDrainedEarly(await measureDrain());
 
     assert.equal(await received, "");
   });
 
-  it("ends a TLS connection that sent nothing after its handshake at once", async () => {
+  it("ends a TLS connection that sent nothing after its handshake before the grace period does", async () => {
     await serveTls(SILENT_TLS_PORT);
     const socket = await secure(await connect(SILENT_TLS_PORT));
     const received = text(socket);
 
-    assertDrainedAtOnce(await measureDrain());
+    assertDrainedEarly(await measureDrain());
 
     assert.equal(await received, "");
   });
@@ -223,6 +224,19 @@ describe("Draining with a connection that has sent no request", () => {
     const draining = drain();
     await delay(SETTLE_MS);
     link.release();
+
+    assert.match(await received, OK_STATUS_LINE);
+    await draining;
+  });
+
+  it("answers the first request of a client that connected just before the drain", async () => {
+    await serve(NEW_CLIENT_PORT, LONG_GRACE_PERIOD_MS);
+    const socket = await connect(NEW_CLIENT_PORT);
+    const received = text(socket);
+
+    const draining = drain();
+    await delay(SETTLE_MS);
+    socket.write(PROMPT_REQUEST);
 
     assert.match(await received, OK_STATUS_LINE);
     await draining;

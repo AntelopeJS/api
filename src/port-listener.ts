@@ -37,9 +37,9 @@ export interface BoundListener extends ListenerAddress {
   serve: (server: net.Server) => void;
   /**
    * Stops accepting and frees the port once every connection has ended.
-   * Unserved connections are dropped at once, and so are served ones that
-   * never started a request; the others get `gracePeriodMs` to finish
-   * before they are destroyed.
+   * Unserved connections are dropped at once, and served ones that never
+   * started a request once `FIRST_REQUEST_GRACE_MS` old; the others get
+   * `gracePeriodMs` to finish before they are destroyed.
    */
   close: (gracePeriodMs: number) => Promise<void>;
 }
@@ -65,6 +65,12 @@ interface Handshake {
 }
 
 const UNSERVED_GRACE_PERIOD_MS = 0;
+/**
+ * How old a silent connection must be for a close to drop it. A client that
+ * has just connected may have its first request on the way: over TLS 1.2 it
+ * arrives two round trips after the connection.
+ */
+const FIRST_REQUEST_GRACE_MS = 500;
 
 const STRICT_PORT_HINT =
   " Port fallback is disabled; set strictPort to false in development to accept the next free port.";
@@ -105,11 +111,12 @@ function adoptAsListening(server: net.Server): void {
   server.emit("listening");
 }
 
+/** Records when `connection` was accepted, until it closes. */
 function trackConnection(
-  connections: Set<net.Socket>,
+  connections: Map<net.Socket, number>,
   connection: net.Socket,
 ): void {
-  connections.add(connection);
+  connections.set(connection, performance.now());
   connection.once("close", () => connections.delete(connection));
 }
 
@@ -167,26 +174,36 @@ function afterPendingReads(callback: () => void): void {
 
 /**
  * Stops accepting and resolves once every accepted connection has ended,
- * destroying the silent ones at once, as `server.close()` only does for
- * connections that already served a request, and the others still open after
- * `gracePeriodMs`.
+ * destroying the silent ones once they are `FIRST_REQUEST_GRACE_MS` old, as
+ * `server.close()` only does for connections that already served a request,
+ * and the others still open after `gracePeriodMs`.
  */
 function closeSocket(
   socket: net.Server,
-  connections: Set<net.Socket>,
+  connections: Map<net.Socket, number>,
   handshakes: WeakMap<net.Socket, Handshake>,
   gracePeriodMs: number,
 ): Promise<void> {
   return new Promise((resolve) => {
     afterPendingReads(() => {
-      connections.forEach((connection) => {
-        if (isSilent(connection, handshakes.get(connection))) {
-          connection.destroy();
+      const now = performance.now();
+      connections.forEach((acceptedAt, connection) => {
+        const destroyIfSilent = () => {
+          if (isSilent(connection, handshakes.get(connection))) {
+            connection.destroy();
+          }
+        };
+        const remaining = acceptedAt + FIRST_REQUEST_GRACE_MS - now;
+        if (remaining <= 0) {
+          destroyIfSilent();
+          return;
         }
+        const drop = setTimeout(destroyIfSilent, remaining);
+        connection.once("close", () => clearTimeout(drop));
       });
     });
     const forcedClose = setTimeout(() => {
-      connections.forEach((connection) => connection.destroy());
+      connections.forEach((_, connection) => connection.destroy());
     }, gracePeriodMs);
     socket.close(() => {
       clearTimeout(forcedClose);
@@ -203,8 +220,8 @@ function createListener(
   socket: net.Server,
   address: ListenerAddress,
 ): BoundListener {
-  const queued = new Set<net.Socket>();
-  const connections = new Set<net.Socket>();
+  const queued = new Map<net.Socket, number>();
+  const connections = new Map<net.Socket, number>();
   const handshakes = new WeakMap<net.Socket, Handshake>();
   let target: net.Server | undefined;
 
@@ -228,7 +245,7 @@ function createListener(
       if (server instanceof tls.Server) {
         trackHandshakes(server, handshakes);
       }
-      queued.forEach((connection) => handOver(server, connection));
+      queued.forEach((_, connection) => handOver(server, connection));
       queued.clear();
     },
     close: (gracePeriodMs) =>
