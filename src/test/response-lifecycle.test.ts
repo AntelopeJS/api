@@ -122,6 +122,34 @@ function headerCases(): void {
     }
   });
 
+  it("adds the Vary of a prefix to the one of the result, in any case", async () => {
+    const cases = [
+      ["Vary", "Cookie", "Cookie, Origin"],
+      ["vary", "Cookie", "Cookie, Origin"],
+      ["Vary", "origin, Cookie", "origin, Cookie"],
+      ["Vary", "*", "*"],
+    ];
+    for (const [index, [name, own, expected]] of cases.entries()) {
+      const path = `${ROUTE_ROOT}/vary-${index}`;
+      const body = { text: "x".repeat(2000) };
+      register("prefix", path, ({ response }) =>
+        response.addHeader("Vary", "Origin"),
+      );
+      register("handler", path, () =>
+        HTTPResult.withHeaders(new HTTPResult(203, "small"), { [name]: own }),
+      );
+      register("handler", `${path}/large`, () =>
+        HTTPResult.withHeaders(new HTTPResult(200, body), { [name]: own }),
+      );
+
+      assert.equal((await request(port, path)).headers.vary, expected);
+      assert.equal(
+        (await request(port, `${path}/large`)).headers.vary,
+        own === "*" ? "*" : `${expected}, Accept-Encoding`,
+      );
+    }
+  });
+
   it("preserves headers across prefix, handler, and postfix results", async () => {
     const path = `${ROUTE_ROOT}/headers`;
     register("prefix", path, ({ response }) =>

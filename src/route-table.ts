@@ -1,6 +1,7 @@
 import { HandlerPriority } from "@antelopejs/interface-api";
 
 import type { RouteCallback } from "./request-context";
+import { canonicalSegment } from "./request-path";
 import {
   compileDynamicRoute,
   type HandlerResult,
@@ -120,13 +121,8 @@ function findForMethod(
   return isSettled(search) ? search.result[0] : undefined;
 }
 
-function getHandler(
-  method: string,
-  path: string[],
-  source: MethodTable,
-  exactPath: string,
-): HandlerLookupResult {
-  const search: HandlerSearch = {
+function singleSearch(path: string[], exactPath: string): HandlerSearch {
+  return {
     path,
     result: [],
     parameters: {},
@@ -134,6 +130,15 @@ function getHandler(
     multi: false,
     exactPath,
   };
+}
+
+function getHandler(
+  method: string,
+  path: string[],
+  source: MethodTable,
+  exactPath: string,
+): HandlerLookupResult {
+  const search = singleSearch(path, exactPath);
   return (
     findForMethod(source, method, search) ??
     findForMethod(source, ANY_METHOD, search)
@@ -161,7 +166,7 @@ interface Branch {
 function branchOf(level: RouteLevel, parts: string[]): Branch | undefined {
   const [part, ...rest] = parts;
   if (part.startsWith("::")) {
-    const suffix = rest.join("/");
+    const suffix = rest.map(canonicalSegment).join("/");
     const catchAll = level.catchAllRoutes.find(
       (route) =>
         route.paramName === part.slice(2) && route.suffix.join("/") === suffix,
@@ -192,9 +197,10 @@ function branchOf(level: RouteLevel, parts: string[]): Branch | undefined {
     };
   }
 
-  const child = level.staticRoutes.get(part);
+  const segment = canonicalSegment(part);
+  const child = level.staticRoutes.get(segment);
   return (
-    child && { child, rest, detach: () => level.staticRoutes.delete(part) }
+    child && { child, rest, detach: () => level.staticRoutes.delete(segment) }
   );
 }
 
@@ -229,18 +235,28 @@ function removeHandlers(
   return removedCount;
 }
 
+/**
+ * What two spellings of one location share. A part with a parameter keeps its
+ * spelling, as its node does, behind a `/` that no other part starts with.
+ */
+function locationKey(location: string): string {
+  return partsOf(location)
+    .map((part) => (part.includes(":") ? `/${part}` : canonicalSegment(part)))
+    .join("/");
+}
+
 function rememberPlacement(id: string, placement: Placement): void {
   const known = placements.get(id);
   if (!known) {
     placements.set(id, [placement]);
     return;
   }
-  const path = partsOf(placement.location).join("/");
+  const key = locationKey(placement.location);
   const isKnown = known.some(
     ({ mode, method, location }) =>
       mode === placement.mode &&
       method === placement.method &&
-      partsOf(location).join("/") === path,
+      locationKey(location) === key,
   );
   if (!isKnown) {
     known.push(placement);
@@ -278,12 +294,13 @@ export function registerHandler(
         throw new Error("Catch-all parameter must have a name");
       }
 
-      const suffix = parts.slice(i + 1);
-      for (const suffixPart of suffix) {
+      const suffixParts = parts.slice(i + 1);
+      for (const suffixPart of suffixParts) {
         if (suffixPart.indexOf(":") >= 0) {
           throw new Error("Dynamic segments after catch-all are not supported");
         }
       }
+      const suffix = suffixParts.map(canonicalSegment);
 
       const suffixKey = suffix.join("/");
       let catchAll = level.catchAllRoutes.find(
@@ -309,10 +326,11 @@ export function registerHandler(
       }
       level = route.sub;
     } else {
-      let staticLevel = level.staticRoutes.get(part);
+      const segment = canonicalSegment(part);
+      let staticLevel = level.staticRoutes.get(segment);
       if (!staticLevel) {
         staticLevel = new RouteLevel();
-        level.staticRoutes.set(part, staticLevel);
+        level.staticRoutes.set(segment, staticLevel);
       }
       level = staticLevel;
     }
@@ -323,7 +341,7 @@ export function registerHandler(
     priority,
   };
   if (parts.every((part) => !part.includes(":"))) {
-    identifiableHandler.exactPath = `/${parts.join("/")}`;
+    identifiableHandler.exactPath = `/${parts.map(canonicalSegment).join("/")}`;
   }
   level.handlers.push(identifiableHandler);
   updateExactHandler(source, routeMethod, level);
@@ -383,6 +401,14 @@ export function getMultiHandlers(
 
 export function hasHandlers(mode: HandlerMode): boolean {
   return handlerCounts[mode] !== 0;
+}
+
+/** The handler registered for HEAD itself, not one registered for any method. */
+export function findHeadHandler(
+  path: string[],
+  exactPath: string,
+): HandlerLookupResult {
+  return findForMethod(roots.handler, "head", singleSearch(path, exactPath));
 }
 
 export function findRouteHandler(

@@ -7,6 +7,7 @@ import { HTTPResult, IsHTTPResult } from "@antelopejs/interface-api";
 import { gateResponse } from "./startup-gate";
 import { describeRequest, HttpRequests } from "./diagnostics";
 import { applyCors, refuseOrigin } from "./middlewares/cors";
+import { addVary } from "./compression";
 import * as failure from "./request-failure";
 import { handleResult, sendNegotiated } from "./send-response";
 import { type Awaitable, continueWith, pendingOf } from "./thenable";
@@ -27,6 +28,7 @@ import {
   type SelectedRoute,
   selectRoute,
 } from "./route-selection";
+import { decodeParameters, pathSegments } from "./request-path";
 
 export type {
   RequestContext,
@@ -61,15 +63,31 @@ function errorResponse(error: RequestContext["error"]): HTTPResult {
   return new HTTPResult(500, JSON.stringify(value), "application/json");
 }
 
+/**
+ * Copies the headers of `source` over those of `target`. Their `Vary` lists
+ * are joined: with either one lost, a cache could give one client the answer
+ * of another.
+ */
 function copyHeaders(source: HTTPResult, target: HTTPResult) {
   if (source === target) {
     return;
   }
   for (const [name, value] of Object.entries(source.peekHeaders() ?? {})) {
-    target.addHeader(name, value);
+    if (name.toLowerCase() === "vary") {
+      addVary(target, String(value));
+    } else {
+      target.addHeader(name, value);
+    }
   }
 }
 
+/**
+ * Adopts `result` as the response and carries the headers an earlier stage
+ * set onto it. A returned `HTTPResult` is cloned first, so a handler that
+ * returns one shared object across requests never has another request's
+ * headers written onto it. A stream is adopted as is, because its body cannot
+ * be cloned.
+ */
 function replaceResponse(
   requestContext: RequestContext,
   result: RouteResult,
@@ -77,7 +95,9 @@ function replaceResponse(
 ) {
   const previousResponse = requestContext.response;
   const response = IsHTTPResult(result)
-    ? result
+    ? result.isStream()
+      ? result
+      : cloneResponse(result)
     : new HTTPResult(status, result === undefined ? undefined : result);
   copyHeaders(previousResponse, response);
   if (previousResponse !== response) {
@@ -111,30 +131,6 @@ function cloneResponse(response: HTTPResult) {
   return snapshot;
 }
 
-function decodeParameter(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
-}
-
-/**
- * Decodes the parameters of a match in place. Matching reads the segments as
- * sent, so an encoded `/` stays inside its parameter. A malformed escape
- * leaves its value as sent.
- */
-function decodeParameters(
-  parameters: HandlerResult["parameters"],
-): HandlerResult["parameters"] {
-  for (const [name, value] of Object.entries(parameters)) {
-    if (value.includes("%")) {
-      parameters[name] = decodeParameter(value);
-    }
-  }
-  return parameters;
-}
-
 function executeHandler(
   handler: HandlerResult | RouteCallback,
   requestContext: RequestContext,
@@ -142,7 +138,7 @@ function executeHandler(
   if (isRouteCallback(handler)) {
     return handler(requestContext);
   }
-  requestContext.routeParameters = decodeParameters(handler.parameters);
+  requestContext.routeParameters = decodeParameters(handler);
   return handler.handler(requestContext);
 }
 
@@ -155,9 +151,9 @@ function executePriorityHandlers(
     handlers.sort((a, b) => a.priority - b.priority);
   }
   for (let index = startIndex; index < handlers.length; index += 1) {
-    const { handler, parameters } = handlers[index];
-    requestContext.routeParameters = decodeParameters(parameters);
-    const result = handler(requestContext);
+    const match = handlers[index];
+    requestContext.routeParameters = decodeParameters(match);
+    const result = match.handler(requestContext);
     const pending = pendingOf(result);
     if (pending) {
       return pending.then((resolved) =>
@@ -198,10 +194,10 @@ function runMonitors(
     monitors.sort((a, b) => a.priority - b.priority);
   }
   for (let index = startIndex; index < monitors.length; index += 1) {
-    const { handler, parameters } = monitors[index];
-    monitorContext.routeParameters = decodeParameters(parameters);
+    const match = monitors[index];
+    monitorContext.routeParameters = decodeParameters(match);
     try {
-      const result = handler(monitorContext);
+      const result = match.handler(monitorContext);
       const pending = pendingOf(result);
       if (pending) {
         return pending.then(
@@ -368,10 +364,10 @@ function processRequest(
       requestContext.rawResponse,
     );
   }
-  const path = url.pathname.split("/").filter((part) => part);
+  const path = pathSegments(url);
   const method = req.method?.toLowerCase() || "get";
 
-  const route = selectRoute(method, path, url.pathname);
+  const route = selectRoute(method, path, `/${path.join("/")}`);
   requestContext.matchedRoute = matchedRouteOf(route.handler);
 
   try {
@@ -413,10 +409,22 @@ export function requestListener(
 }
 
 const wss = new WebSocketServer({ noServer: true });
-const upgrader = (req: IncomingMessage, socket: stream.Duplex, head: Buffer) =>
-  new Promise<WebSocket>((resolve) =>
-    wss.handleUpgrade(req, socket, head, resolve),
-  );
+
+/**
+ * Switches `req` to a WebSocket. Returns `undefined` when the handshake is not
+ * valid: `wss` has then answered the client itself, and closes the socket.
+ */
+function openWebSocket(
+  req: IncomingMessage,
+  socket: stream.Duplex,
+  head: Buffer,
+): WebSocket | undefined {
+  let connection: WebSocket | undefined;
+  wss.handleUpgrade(req, socket, head, (opened) => {
+    connection = opened;
+  });
+  return connection;
+}
 
 /**
  * Answers an upgrade request with `response` instead of switching protocols,
@@ -465,6 +473,7 @@ async function processUpgrade(
   protocol: "ws" | "wss",
   res: ServerResponse,
 ) {
+  socket.on("error", () => socket.destroy());
   const url = failure.requestUrl(req, protocol);
   if (!url) {
     refuseUpgrade(failure.badRequest(), res, socket);
@@ -482,7 +491,7 @@ async function processUpgrade(
     refuseUpgrade(requestContext.response, res, socket);
     return;
   }
-  const path = url.pathname.split("/").filter((part) => part);
+  const path = pathSegments(url);
   const method = req.method?.toLowerCase() || "get";
   let requestError: unknown;
   let hasUpgradedConnection = false;
@@ -490,7 +499,12 @@ async function processUpgrade(
   let mustDestroySocket = false;
 
   try {
-    const handler = findRouteHandler("websocket", method, path, url.pathname);
+    const handler = findRouteHandler(
+      "websocket",
+      method,
+      path,
+      `/${path.join("/")}`,
+    );
     if (!handler || Array.isArray(handler)) {
       mustSendResponse = true;
       mustDestroySocket = true;
@@ -510,9 +524,15 @@ async function processUpgrade(
         mustSendResponse = true;
         mustDestroySocket = true;
       } else {
-        requestContext.connection = await upgrader(req, socket, head);
-        hasUpgradedConnection = true;
-        await executeHandler(handler, requestContext);
+        const connection = openWebSocket(req, socket, head);
+        if (connection) {
+          connection.on("error", () => socket.destroy());
+          requestContext.connection = connection;
+          hasUpgradedConnection = true;
+          await executeHandler(handler, requestContext);
+        } else {
+          requestContext.response = failure.badRequest();
+        }
       }
     }
   } catch (error: unknown) {

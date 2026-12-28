@@ -1,5 +1,9 @@
 import type { RouteCallback } from "./request-context";
-import { findRouteHandler, type HandlerResult } from "./route-table";
+import {
+  findHeadHandler,
+  findRouteHandler,
+  type HandlerResult,
+} from "./route-table";
 
 export function isRouteCallback(
   handler: HandlerResult | RouteCallback | undefined,
@@ -30,14 +34,18 @@ function asSingleHandler(
 
 /**
  * Selects the handler for a request. A HEAD request without a HEAD handler
- * runs the GET handler, together with the HEAD and the GET middleware.
+ * runs the handler a GET request would, one for any method included, together
+ * with the HEAD and the GET middleware, so a GET guard covers both.
  */
 export function selectRoute(
   method: string,
   path: string[],
   exactPath: string,
 ): SelectedRoute {
-  const handler = findRouteHandler("handler", method, path, exactPath);
+  const handler =
+    method === "head"
+      ? findHeadHandler(path, exactPath)
+      : findRouteHandler("handler", method, path, exactPath);
   if (handler || method !== "head") {
     return { method, handler: asSingleHandler(handler), methods: [method] };
   }

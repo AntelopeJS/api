@@ -34,6 +34,7 @@ type ParameterResolver = (
 
 interface ComputedPropertyResolver {
   key: PropertyKey;
+  parameter: ComputedParameter;
   /** The route parameter the property declares that it reads. */
   routeParameter: string | undefined;
   resolve: ParameterResolver;
@@ -64,8 +65,14 @@ const controllerPlans = new WeakMap<Controller, ControllerPlan>();
 interface CachedController {
   /** Pending while its computed properties resolve. */
   instance: ControllerInstance | Promise<ControllerInstance>;
-  /** The route parameters its properties have read. */
-  routeParameters: RequestContext["routeParameters"];
+  /** What each of its properties was last resolved from. */
+  resolved: Map<PropertyKey, ResolvedProperty>;
+}
+
+interface ResolvedProperty {
+  parameter: ComputedParameter;
+  /** The value of the route parameter the property reads, when it names one. */
+  routeValue: string | undefined;
 }
 
 type ControllerCache = Map<object, CachedController>;
@@ -158,19 +165,16 @@ function compileController(
 ): ControllerPlan {
   const computedProperties = ownEntries(properties).map(([key, parameter]) => ({
     key,
+    parameter,
     routeParameter:
       parameter.source?.in === "param" ? parameter.source.name : undefined,
     resolve: compileParameter(parameter),
   }));
-  const existingPlan = controllerPlans.get(controllerClass);
-  const plan = existingPlan ?? {
+  return {
     controllerClass,
     cacheKey: controllerClass.prototype,
     computedProperties,
   };
-  plan.computedProperties = computedProperties;
-  controllerPlans.set(controllerClass, plan);
-  return plan;
 }
 
 function getControllerPlan(controllerClass: Controller): ControllerPlan {
@@ -180,7 +184,9 @@ function getControllerPlan(controllerClass: Controller): ControllerPlan {
   }
 
   const metadata = GetMetadata(controllerClass, ControllerMeta);
-  return compileController(controllerClass, metadata.computed_props);
+  const plan = compileController(controllerClass, metadata.computed_props);
+  controllerPlans.set(controllerClass, plan);
+  return plan;
 }
 
 function isPromiseLike<V>(value: Awaitable<V>): value is PromiseLike<V> {
@@ -255,48 +261,61 @@ function cacheController(
   return cached.instance;
 }
 
-/** The properties that read a route parameter the current route gives another value than the routes before it. */
-function changedProperties(
-  { computedProperties }: ControllerPlan,
-  previous: RequestContext["routeParameters"],
+function routeValueOf(
+  { routeParameter }: ComputedPropertyResolver,
   { routeParameters }: RequestContextDev,
+): string | undefined {
+  return routeParameter !== undefined &&
+    Object.prototype.hasOwnProperty.call(routeParameters, routeParameter)
+    ? routeParameters[routeParameter]
+    : undefined;
+}
+
+/**
+ * Takes the properties of `plan` that the controller of this request still
+ * needs, and records them as resolved: those no earlier route declared the
+ * same way, and those that read a route parameter the current route gives
+ * another value.
+ */
+function takeOutstandingProperties(
+  { computedProperties }: ControllerPlan,
+  { resolved }: CachedController,
+  context: RequestContextDev,
 ): ComputedPropertyResolver[] {
-  return computedProperties.filter(
-    ({ routeParameter }) =>
-      routeParameter !== undefined &&
-      Object.prototype.hasOwnProperty.call(routeParameters, routeParameter) &&
-      routeParameters[routeParameter] !== previous[routeParameter],
-  );
+  return computedProperties.filter((property) => {
+    const { key, parameter } = property;
+    const routeValue = routeValueOf(property, context);
+    const previous = resolved.get(key);
+    if (
+      previous?.parameter === parameter &&
+      (routeValue === undefined || routeValue === previous.routeValue)
+    ) {
+      return false;
+    }
+    resolved.set(key, { parameter, routeValue });
+    return true;
+  });
 }
 
 function resolveControllerInstance(
   plan: ControllerPlan,
   context: RequestContextDev,
 ): ControllerInstance | Promise<ControllerInstance> {
-  const { routeParameters } = context;
-  const cached = getControllerCache(context).get(plan.cacheKey);
-  if (!cached) {
-    const instance = new plan.controllerClass();
-    return cacheController(
-      plan,
-      { instance, routeParameters },
-      instance,
-      plan.computedProperties,
-      context,
-    );
+  const known = getControllerCache(context).get(plan.cacheKey);
+  const cached: CachedController = known ?? {
+    instance: new plan.controllerClass(),
+    resolved: new Map(),
+  };
+  const outstanding = takeOutstandingProperties(plan, cached, context);
+  if (known && outstanding.length === 0) {
+    return known.instance;
   }
-
-  const changed = changedProperties(plan, cached.routeParameters, context);
-  if (changed.length === 0) {
-    return cached.instance;
-  }
-  cached.routeParameters = { ...cached.routeParameters, ...routeParameters };
   const { instance } = cached;
   return isPromiseLike(instance)
     ? instance.then((resolved) =>
-        cacheController(plan, cached, resolved, changed, context),
+        cacheController(plan, cached, resolved, outstanding, context),
       )
-    : cacheController(plan, cached, instance, changed, context);
+    : cacheController(plan, cached, instance, outstanding, context);
 }
 
 export async function GetControllerInstance(

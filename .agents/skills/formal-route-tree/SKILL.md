@@ -54,7 +54,7 @@ None open. `unregisterHandler` removes the nodes it leaves empty, so two sibling
 Sync commit: `bd8056e`. Move it forward only after you confirm the check still describes the covered code at the new commit.
 
 - A segment is a whole `:name` or a whole `::name`; a patterned segment such as `item-:id.json` and a catch-all with a suffix are not generated.
-- A literal holds no `/`, `:` or line terminator, because `.` of a dynamic segment does not match a line terminator and no URL path holds one.
+- A literal is generated without `/`, `%`, `:` or a line terminator, because `.` of a dynamic segment does not match a line terminator and no URL path holds one. It then takes the canonical spelling `canonicalSegment` of `src/request-path.ts` gives, which the table matches on; `src/test/encoded-path.test.ts` covers the other spellings.
 - A route is registered once under its id, with the default priority; priority order is not generated.
 - The check calls the route table, not the HTTP listener: how `server.ts` splits the URL, lower-cases the method and falls back from `HEAD` to `GET` is for the other suites in `src/test`.
 

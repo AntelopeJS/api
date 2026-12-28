@@ -88,7 +88,7 @@ function segmentMatchingCases(): void {
     assert.equal(await answerTo("/compiled/encoded/100%2525"), "100%25");
     assert.equal(await answerTo("/compiled/encoded/a+b"), "a+b");
     assert.equal(await answerTo("/compiled/encoded/%E9%20"), "%E9%20");
-    assert.equal(await answerTo("/compiled/rest/a%20b/c%2Fd"), "a b/c/d");
+    assert.equal(await answerTo("/compiled/rest/a%20b/c%2Fd"), "a b/c%2Fd");
   });
 
   it("backtracks across concurrent dynamic routes", async () => {

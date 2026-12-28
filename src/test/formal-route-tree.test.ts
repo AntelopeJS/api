@@ -8,6 +8,7 @@ import type {
   findRouteHandler as FindRouteHandler,
 } from "../route-table";
 import type { RouteCallback } from "../request-context";
+import { canonicalSegment } from "../request-path";
 import {
   type Match,
   type Mode,
@@ -91,6 +92,7 @@ const METHODS = [
 ];
 
 const FORBIDDEN = new Set([
+  "%",
   "/",
   ":",
   "\n",
@@ -119,7 +121,7 @@ interface Scenario {
   readonly removed: readonly number[];
 }
 
-/** Any text a URL path segment can hold: no `/`, no `:` (which makes a segment dynamic) and no line terminator (which `.` of a dynamic segment does not match). */
+/** Any text a URL path segment can hold: no `/`, no `%` (the table receives segments in their canonical spelling), no `:` (which makes a segment dynamic) and no line terminator (which `.` of a dynamic segment does not match). */
 function isSegmentText(text: string): boolean {
   return (
     text !== "" && Array.from(FORBIDDEN).every((char) => !text.includes(char))
@@ -176,7 +178,8 @@ function probeSpecOf(words: readonly string[]): fc.Arbitrary<ProbeSpec> {
     { weight: 8, arbitrary: fc.constantFrom(...words) },
     fc
       .string({ unit: "grapheme", minLength: 1, maxLength: 4 })
-      .filter(isSegmentText),
+      .filter(isSegmentText)
+      .map(canonicalSegment),
   );
   return fc.record({
     mode: fc.constantFrom(...MODES),
@@ -195,7 +198,8 @@ function scenarioArbitrary(): fc.Arbitrary<Scenario> {
     { weight: 3, arbitrary: fc.constantFrom(...PROTOTYPE_KEYS, "a", "b") },
     fc
       .string({ unit: "grapheme", minLength: 1, maxLength: 4 })
-      .filter(isSegmentText),
+      .filter(isSegmentText)
+      .map(canonicalSegment),
   );
   return fc.array(word, { minLength: 2, maxLength: 6 }).chain((words) =>
     fc

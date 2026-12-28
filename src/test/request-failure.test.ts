@@ -174,9 +174,8 @@ describe("Requests the server cannot answer as asked", () => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
 
-  it("answers 400 to a target or Host header that forms no URL", async () => {
+  it("answers 400 to a Host header that forms no URL", async () => {
     const answers = await Promise.all([
-      exchange(port, ["GET // HTTP/1.1", `Host: ${TEST_HOST}`]),
       exchange(port, ["GET /failure/ok HTTP/1.1", "Host: a b"]),
       exchange(port, [
         "GET /failure/socket HTTP/1.1",
@@ -187,11 +186,7 @@ describe("Requests the server cannot answer as asked", () => {
 
     assert.deepEqual(
       answers.map((answer) => answer.split("\r\n")[0]),
-      [
-        "HTTP/1.1 400 Bad Request",
-        "HTTP/1.1 400 Bad Request",
-        "HTTP/1.1 400 Bad Request",
-      ],
+      ["HTTP/1.1 400 Bad Request", "HTTP/1.1 400 Bad Request"],
     );
   });
 
@@ -206,6 +201,15 @@ describe("Requests the server cannot answer as asked", () => {
 
     assert.match(answer, /^HTTP\/1\.1 200 OK\r\n/);
     assert.ok(answer.endsWith("\r\n\r\nok"));
+  });
+
+  it("keeps a leading // in the target on the request host, not as an authority", async () => {
+    const answer = await exchange(port, [
+      "GET //example.test/failure/ok HTTP/1.1",
+      `Host: ${TEST_HOST}`,
+    ]);
+
+    assert.match(answer, /^HTTP\/1\.1 404 /);
   });
 
   it("answers a plain 500 without the headers it could not send", async () => {
