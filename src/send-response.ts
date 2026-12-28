@@ -3,7 +3,7 @@ import type { HTTPResult } from "@antelopejs/interface-api";
 
 import { getConfig } from "./module-config";
 import { negotiateGzip, sendGzip } from "./compression";
-import { failOnStreamError } from "./request-failure";
+import { destroyStreamOnClose, failOnStreamError } from "./request-failure";
 import { answerNotModified } from "./revalidation";
 import type { Awaitable } from "./thenable";
 
@@ -35,5 +35,6 @@ export function sendNegotiated(
     return sendGzip(isHeadRequest, response, res);
   }
   failOnStreamError(response, res);
+  destroyStreamOnClose(response, res);
   handleResult(isHeadRequest, response, res);
 }

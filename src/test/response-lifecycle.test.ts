@@ -1,6 +1,9 @@
 import sinon from "sinon";
 import assert from "node:assert";
+import { once } from "node:events";
 import * as http from "node:http";
+import { pipeline, type Writable } from "node:stream";
+import { Logging } from "@antelopejs/interface-core/logging";
 import { HandlerPriority, HTTPResult } from "@antelopejs/interface-api";
 
 import {
@@ -13,6 +16,8 @@ import { isAddressInfo } from "../port-binding";
 
 const HOST = "127.0.0.1";
 const ROUTE_ROOT = "/response-lifecycle";
+const CHUNK_BYTES = 64 * 1024;
+const STREAM_DELAY_MS = 20;
 const registeredHandlers: string[] = [];
 
 interface CapturedResponse {
@@ -295,6 +300,89 @@ function replacedStreamCases(): void {
   });
 }
 
+/** Requests `path`, then drops the connection at the first body chunk. */
+function dropAtFirstChunk(path: string): void {
+  const req = http.get({ host: HOST, port, path, agent: false }, (res) =>
+    res.once("data", () => req.destroy()),
+  );
+  req.on("error", () => undefined);
+}
+
+function droppedClientCases(): void {
+  it("stops the producer of a stream whose client left, not only its pipe", async () => {
+    const path = `${ROUTE_ROOT}/dropped-stream`;
+    let hasCleanedUp = false;
+    async function* rows() {
+      try {
+        for (;;) {
+          yield Buffer.alloc(CHUNK_BYTES);
+        }
+      } finally {
+        hasCleanedUp = true;
+      }
+    }
+
+    await new Promise<void>((resolve) => {
+      register("handler", path, ({ response }) => {
+        pipeline(rows, response.getWriteStream(), () => resolve());
+      });
+      dropAtFirstChunk(path);
+    });
+    assert.equal(hasCleanedUp, true);
+  });
+
+  it("destroys a stream returned after its client left, and lets its handler write on", async () => {
+    const path = `${ROUTE_ROOT}/dropped-before-answer`;
+    const logged = sinon.spy(Logging, "Error");
+    const body = new Promise<Writable>((resolve) => {
+      register("handler", path, async ({ rawResponse, response }) => {
+        const stream = response.getWriteStream("text/event-stream");
+        const closed = once(rawResponse, "close");
+        req.destroy();
+        await closed;
+        setImmediate(() => resolve(stream));
+      });
+    });
+    const req = http.get({ host: HOST, port, path, agent: false });
+    req.on("error", () => undefined);
+
+    try {
+      const stream = await body;
+      assert.equal(stream.destroyed, true);
+      stream.write("late event");
+      stream.end();
+      await new Promise(setImmediate);
+      assert.equal(logged.callCount, 0);
+    } finally {
+      logged.restore();
+    }
+  });
+
+  it("keeps the stream of a connected client when its request closes before or after the answer starts", async () => {
+    const path = `${ROUTE_ROOT}/closed-request`;
+    const streamPastRequest: RouteCallback = ({ rawRequest, response }) => {
+      const stream = response.getWriteStream("text/event-stream");
+      stream.write("first ");
+      rawRequest.once("close", () =>
+        setTimeout(() => stream.end("last"), STREAM_DELAY_MS),
+      );
+    };
+    register("handler", `${path}/before`, async (context) => {
+      streamPastRequest(context);
+      context.rawRequest.resume();
+      await once(context.rawRequest, "close");
+    });
+    register("handler", `${path}/after`, (context) => {
+      streamPastRequest(context);
+      setTimeout(() => context.rawRequest.resume(), STREAM_DELAY_MS);
+    });
+
+    const before = await request(port, `${path}/before`);
+    const after = await request(port, `${path}/after`);
+    assert.deepEqual([before.body, after.body], ["first last", "first last"]);
+  });
+}
+
 describe("HTTP response lifecycle", () => {
   before(async () => {
     server = http.createServer(
@@ -313,4 +401,5 @@ describe("HTTP response lifecycle", () => {
   headerCases();
   responseOutcomeCases();
   replacedStreamCases();
+  droppedClientCases();
 });
