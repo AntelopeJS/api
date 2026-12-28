@@ -84,7 +84,7 @@
   },
   "peerDependencies": {
     "@antelopejs/core": "~1.27.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3 || ^6.0.3"
   },
   "peerDependenciesMeta": {
     "@antelopejs/core": {
