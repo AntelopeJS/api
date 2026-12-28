@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.11.1
+
+[compare changes](https://github.com/AntelopeJS/api/compare/v1.11.0...v1.11.1)
+
+### 🩹 Fixes
+
+- Accept TypeScript 6 as the peer of the OpenAPI command ([#249](https://github.com/AntelopeJS/api/pull/249))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v1.11.0
 
 [compare changes](https://github.com/AntelopeJS/api/compare/v1.10.0...v1.11.0)
