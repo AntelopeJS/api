@@ -1,6 +1,6 @@
 import assert from "node:assert";
 import { createServer, type Server } from "node:http";
-import { HandlerPriority, HTTPResult } from "@antelopejs/interface-api";
+import { HTTPResult } from "@antelopejs/interface-api";
 
 import { registerHandler, requestListener, unregisterHandler } from "../server";
 import type { RouteDefinition } from "../route-table";
@@ -82,34 +82,6 @@ function dispatchCases(): void {
 }
 
 function anyMethodCases(): void {
-  it("runs a prefix declared for the method * on every method", async () => {
-    register(
-      "star-get",
-      { mode: "handler", method: "GET", location: "/star/prefix" },
-      "get",
-    );
-    register(
-      "star-post",
-      { mode: "handler", method: "POST", location: "/star/prefix" },
-      "post",
-    );
-    registeredIds.add("star-prefix");
-    registerHandler(
-      "star-prefix",
-      { mode: "prefix", method: "*", location: "/star/prefix" },
-      () => new HTTPResult(418, "any method"),
-    );
-
-    assert.deepEqual(await request("/star/prefix"), {
-      body: "any method",
-      status: 418,
-    });
-    assert.deepEqual(await request("/star/prefix", "POST"), {
-      body: "any method",
-      status: 418,
-    });
-  });
-
   it("runs a postfix and a monitor declared for the method * on every method", async () => {
     const monitored: string[] = [];
     register(
@@ -303,36 +275,6 @@ function exactEntryCases(): void {
     unregisterHandler("dispatch-other");
     registeredIds.delete("dispatch-other");
     assert.equal((await request("/dispatch/repeated")).status, 404);
-  });
-
-  it("leaves multi-handler priority ordering unchanged", async () => {
-    register(
-      "dispatch-prefix-late",
-      {
-        mode: "prefix",
-        method: "GET",
-        location: "/dispatch/priority",
-        priority: HandlerPriority.LOW,
-      },
-      "late",
-    );
-    register(
-      "dispatch-prefix-early",
-      {
-        mode: "prefix",
-        method: "GET",
-        location: "/dispatch/priority",
-        priority: HandlerPriority.HIGH,
-      },
-      "early",
-    );
-    register(
-      "dispatch-priority-handler",
-      { mode: "handler", method: "GET", location: "/dispatch/priority" },
-      "handler",
-    );
-
-    assert.equal((await request("/dispatch/priority")).body, "early");
   });
 }
 

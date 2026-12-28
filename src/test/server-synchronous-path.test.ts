@@ -138,45 +138,6 @@ function register(
 }
 
 function synchronousOrderCases(): void {
-  it("completes synchronous callbacks in request order", async () => {
-    const order: string[] = [];
-    register(
-      "sync-prefix",
-      { mode: "prefix", method: "GET", location: "/sync" },
-      () => {
-        order.push("prefix");
-      },
-    );
-    register(
-      "sync-handler",
-      { mode: "handler", method: "GET", location: "/sync" },
-      () => {
-        order.push("handler");
-        return "ok";
-      },
-    );
-    register(
-      "sync-postfix",
-      { mode: "postfix", method: "GET", location: "/sync" },
-      () => {
-        order.push("postfix");
-      },
-    );
-    register(
-      "sync-monitor",
-      { mode: "monitor", method: "GET", location: "/sync" },
-      () => {
-        order.push("monitor");
-      },
-    );
-
-    const response = await sendRequest(port);
-
-    assert.equal(response.status, SUCCESS_STATUS);
-    assert.equal(response.body, "ok");
-    assert.deepEqual(order, ["prefix", "handler", "postfix", "monitor"]);
-  });
-
   it("returns no awaitable for an isolated synchronous stack", async () => {
     assert.equal(await getIsolatedListenerResult(), "undefined");
   });

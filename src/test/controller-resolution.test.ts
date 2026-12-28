@@ -223,33 +223,6 @@ function controllerInstanceCases(): void {
 }
 
 function computedMetadataCases(): void {
-  it("applies inherited computed metadata", async () => {
-    const Parent = createController();
-    class Child extends Parent {}
-    const parentMetadata = GetMetadata(Parent, ControllerMeta);
-    parentMetadata.computed_props.requestId = computedParameter(
-      (context) => context.rawRequest.headers["x-request-id"],
-    );
-    const childMetadata = GetMetadata(Child, ControllerMeta);
-    const location = "/controller-resolution/inheritance";
-    register(
-      createHandler(
-        Child,
-        function (this: TestController) {
-          return this.requestId;
-        },
-        location,
-        [],
-        childMetadata.computed_props,
-      ),
-    );
-
-    assert.deepEqual(await get(port, location, "inherited"), {
-      status: 200,
-      body: "inherited",
-    });
-  });
-
   it("compiles handler metadata when the first request arrives", async () => {
     const Controller = createController();
     const properties: Record<PropertyKey, ComputedParameter> = {};

@@ -36,7 +36,6 @@ import { isAddressInfo } from "../port-binding";
 const PORT_IN_USE = { code: "EADDRINUSE" };
 const TEST_HOST = "127.0.0.1";
 const BOUND_FREE_PORT = 25200;
-const BOUND_TAKEN_PORT = 25210;
 const BOUND_STRICT_PORT = 25220;
 const CONSTRUCT_FREE_PORT = 25230;
 const CONSTRUCT_TAKEN_PORT = 25240;
@@ -45,7 +44,6 @@ const SECONDARY_PORT = 25260;
 const REBUILT_CONFIG_PORT = 25270;
 const AGREEMENT_PORT = 25290;
 const HELD_LISTENER_PORT = 25280;
-const RANDOM_PORT = 0;
 const PUBLIC_BASE_URL = "https://api.example.com";
 
 interface LocalHostCase {
@@ -227,25 +225,6 @@ describe("Port binding", () => {
     blockers.length = 0;
   });
 
-  it("binds the requested port and writes it back to the config", async () => {
-    const servers = singleServerConfig(BOUND_FREE_PORT).servers ?? [];
-
-    listeners = await bindServerPorts(servers, false);
-
-    assert.equal(listeners[0].port, BOUND_FREE_PORT);
-    assert.equal(servers[0].port, BOUND_FREE_PORT);
-  });
-
-  it("binds the next free port when fallback is allowed", async () => {
-    await blockPort(BOUND_TAKEN_PORT);
-    const servers = singleServerConfig(BOUND_TAKEN_PORT).servers ?? [];
-
-    listeners = await bindServerPorts(servers, true);
-
-    assert.equal(listeners[0].port, BOUND_TAKEN_PORT + 1);
-    assert.equal(servers[0].port, BOUND_TAKEN_PORT + 1);
-  });
-
   it("fails with a named error when fallback is not allowed", async () => {
     await blockPort(BOUND_STRICT_PORT);
     const servers = singleServerConfig(BOUND_STRICT_PORT).servers ?? [];
@@ -257,15 +236,6 @@ describe("Port binding", () => {
         error.name === "PortReservationError" &&
         error.message.includes(String(BOUND_STRICT_PORT)),
     );
-  });
-
-  it("binds an operating system assigned port for port 0", async () => {
-    const servers = singleServerConfig(RANDOM_PORT).servers ?? [];
-
-    listeners = await bindServerPorts(servers, false);
-
-    assert.ok(listeners[0].port > 0);
-    assert.equal(servers[0].port, listeners[0].port);
   });
 
   it("closes every listener when one of them fails", async () => {

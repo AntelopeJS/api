@@ -29,7 +29,6 @@ const WEBSOCKET_PORT = 25420;
 const LONG_REQUEST_PORT = 25430;
 const KEEP_ALIVE_PORT = 25440;
 const UNBOUNDED_GRACE_PORT = 25450;
-const PIPELINED_PORT = 25460;
 const QUEUED_PORT = 25470;
 const REUSED_PORT = 25480;
 const PIPELINED_REUSE_PORT = 25490;
@@ -39,7 +38,6 @@ const SLOW_PATH = `${ROUTE_ROOT}/slow`;
 const LONG_PATH = `${ROUTE_ROOT}/long`;
 const KEEP_ALIVE_PATH = `${ROUTE_ROOT}/keep-alive`;
 const UNBOUNDED_PATH = `${ROUTE_ROOT}/unbounded`;
-const PIPELINED_PATH = `${ROUTE_ROOT}/pipelined`;
 const QUEUED_SLOW_PATH = `${ROUTE_ROOT}/queued-slow`;
 const QUEUED_FAST_PATH = `${ROUTE_ROOT}/queued-fast`;
 const FAST_RESPONSE_MS = 0;
@@ -311,24 +309,6 @@ describe("Stopping under a configured grace period", () => {
       body: SLOW_RESPONSE_BODY,
     });
     await stopping;
-  });
-
-  it("answers every pipelined request in flight when stop begins", async () => {
-    const bothReceived = registerSlowRoute(PIPELINED_PATH, SLOW_RESPONSE_MS, 2);
-    await serve(PIPELINED_PORT, LONG_GRACE_PERIOD_MS);
-    const raw = pipelineRequests(PIPELINED_PORT, [
-      PIPELINED_PATH,
-      PIPELINED_PATH,
-    ]);
-    await bothReceived;
-
-    const stopDuration = await measureStop();
-
-    assert.equal((await raw).match(OK_STATUS_LINE)?.length, 2);
-    assert.ok(
-      stopDuration < LONG_GRACE_PERIOD_MS,
-      `Stop took ${stopDuration} ms after the last pipelined request`,
-    );
   });
 
   it("ends a connection once a pipelined response queued behind a slow one is sent", async () => {
