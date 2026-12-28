@@ -286,6 +286,25 @@ function exactEntryCases(): void {
     assert.equal((await request("/dispatch/shared-b")).status, 404);
   });
 
+  it("removes every handler an ID has at one location, not only the first", async () => {
+    const route: RouteDefinition = {
+      mode: "handler",
+      method: "GET",
+      location: "/dispatch/repeated",
+    };
+    register("dispatch-repeated", route, "first");
+    register("dispatch-other", route, "other");
+    register("dispatch-repeated", route, "second");
+
+    unregisterHandler("dispatch-repeated");
+    registeredIds.delete("dispatch-repeated");
+    assert.equal((await request("/dispatch/repeated")).body, "other");
+
+    unregisterHandler("dispatch-other");
+    registeredIds.delete("dispatch-other");
+    assert.equal((await request("/dispatch/repeated")).status, 404);
+  });
+
   it("leaves multi-handler priority ordering unchanged", async () => {
     register(
       "dispatch-prefix-late",

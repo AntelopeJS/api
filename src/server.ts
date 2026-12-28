@@ -5,11 +5,10 @@ import { type IncomingMessage, ServerResponse } from "node:http";
 import { HTTPResult, IsHTTPResult } from "@antelopejs/interface-api";
 
 import { gateResponse } from "./startup-gate";
-import { getConfig } from "./module-config";
 import { describeRequest, HttpRequests } from "./diagnostics";
 import { applyCors, refuseOrigin } from "./middlewares/cors";
-import { negotiateGzip, sendGzip } from "./compression";
 import * as failure from "./request-failure";
+import { handleResult, sendNegotiated } from "./send-response";
 import { type Awaitable, continueWith, pendingOf } from "./thenable";
 import type {
   RequestContext,
@@ -35,31 +34,6 @@ export type {
   RouteResult,
 } from "./request-context";
 export { registerHandler, unregisterHandler } from "./route-table";
-
-function handleResult(
-  isHeadRequest: boolean,
-  response: HTTPResult,
-  res: ServerResponse,
-) {
-  if (isHeadRequest) {
-    response.sendHeadResponse(res);
-  } else {
-    response.sendResponse(res);
-  }
-}
-
-function sendNegotiated(
-  isHeadRequest: boolean,
-  response: HTTPResult,
-  res: ServerResponse,
-): Awaitable<void> {
-  if (getConfig().compression !== false && negotiateGzip(response, res)) {
-    return sendGzip(isHeadRequest, response, res);
-  }
-  failure.failOnStreamError(response, res);
-  failure.destroyStreamOnClose(response, res);
-  handleResult(isHeadRequest, response, res);
-}
 
 function hasMessage(
   error: RequestContext["error"],

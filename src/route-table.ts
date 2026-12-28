@@ -3,7 +3,6 @@ import { HandlerPriority } from "@antelopejs/interface-api";
 import type { RouteCallback } from "./request-context";
 import {
   compileDynamicRoute,
-  type DynamicRoute,
   type HandlerResult,
   type IndexedRouteCallback,
   RouteLevel,
@@ -12,19 +11,20 @@ import { findHandlers, type HandlerSearch, isSettled } from "./route-search";
 
 export type { HandlerResult } from "./route-level";
 
-const HANDLER_MODES = [
-  "handler",
-  "prefix",
-  "postfix",
-  "monitor",
-  "websocket",
-] as const;
-
-export type HandlerMode = (typeof HANDLER_MODES)[number];
+export type HandlerMode =
+  | "handler"
+  | "prefix"
+  | "postfix"
+  | "monitor"
+  | "websocket";
 
 type MethodTable = Map<string, RouteLevel>;
 
 const ANY_METHOD = "any";
+
+function partsOf(location: string): string[] {
+  return location.split("/").filter((part) => part);
+}
 
 function methodKey(method: string | undefined): string {
   const key = method?.toLowerCase();
@@ -46,6 +46,15 @@ const handlerCounts: Record<HandlerMode, number> = {
   monitor: 0,
   websocket: 0,
 };
+
+/** Where an id is registered. */
+interface Placement {
+  mode: HandlerMode;
+  method: string;
+  location: string;
+}
+
+const placements = new Map<string, Placement[]>();
 
 type HandlerLookupResult =
   | HandlerResult
@@ -141,100 +150,101 @@ function isEmptyLevel(level: RouteLevel): boolean {
   );
 }
 
-function removeDynamicRoute(level: RouteLevel, route: DynamicRoute): void {
-  const index = level.dynamicRouteList.indexOf(route);
-  if (index !== -1) {
-    level.dynamicRouteList.splice(index, 1);
+interface Branch {
+  child: RouteLevel;
+  /** What the location holds after `child`. */
+  rest: string[];
+  detach: () => void;
+}
+
+/** The branch of `level` the location `parts` was registered through. */
+function branchOf(level: RouteLevel, parts: string[]): Branch | undefined {
+  const [part, ...rest] = parts;
+  if (part.startsWith("::")) {
+    const suffix = rest.join("/");
+    const catchAll = level.catchAllRoutes.find(
+      (route) =>
+        route.paramName === part.slice(2) && route.suffix.join("/") === suffix,
+    );
+    return (
+      catchAll && {
+        child: catchAll.level,
+        rest: [],
+        detach: () => {
+          level.catchAllRoutes.splice(
+            level.catchAllRoutes.indexOf(catchAll),
+            1,
+          );
+        },
+      }
+    );
   }
-  for (const [part, candidate] of level.dynamicRoutes) {
-    if (candidate === route) {
-      level.dynamicRoutes.delete(part);
-      return;
-    }
+
+  const route = level.dynamicRoutes.get(part);
+  if (route) {
+    return {
+      child: route.sub,
+      rest,
+      detach: () => {
+        level.dynamicRoutes.delete(part);
+        level.dynamicRouteList.splice(level.dynamicRouteList.indexOf(route), 1);
+      },
+    };
   }
+
+  const child = level.staticRoutes.get(part);
+  return (
+    child && { child, rest, detach: () => level.staticRoutes.delete(part) }
+  );
 }
 
 /**
- * Removes the handler `id` and the nodes its removal leaves empty, so sibling
- * parameters are tried in the order of the routes registered now.
+ * Removes the handlers `id` has at the location `parts` and the nodes their
+ * removal leaves empty, so sibling parameters are tried in the order of the
+ * routes registered now.
  */
-function removeHandlerFromLevel(
+function removeHandlers(
   id: string,
   level: RouteLevel,
+  parts: string[],
   source: MethodTable,
   method: string,
 ): number {
-  const handlerLength = level.handlers.length;
-  const removedExactPath = level.handlers.find(
-    (handler) => handler.id === id,
-  )?.exactPath;
-  level.handlers = level.handlers.filter((handler) => handler.id !== id);
-  const removedCount = handlerLength - level.handlers.length;
-
-  if (removedCount > 0) {
-    updateExactHandler(source, method, level, removedExactPath);
-    return removedCount;
+  if (parts.length === 0) {
+    const removed = level.handlers.filter((handler) => handler.id === id);
+    level.handlers = level.handlers.filter((handler) => handler.id !== id);
+    updateExactHandler(source, method, level, removed[0]?.exactPath);
+    return removed.length;
   }
 
-  for (const [part, child] of level.staticRoutes) {
-    const staticRemovedCount = removeHandlerFromLevel(
-      id,
-      child,
-      source,
-      method,
-    );
-    if (staticRemovedCount > 0) {
-      if (isEmptyLevel(child)) {
-        level.staticRoutes.delete(part);
-      }
-      return staticRemovedCount;
-    }
+  const branch = branchOf(level, parts);
+  if (!branch) {
+    return 0;
   }
-
-  for (const route of level.dynamicRouteList) {
-    const dynamicRemovedCount = removeHandlerFromLevel(
-      id,
-      route.sub,
-      source,
-      method,
-    );
-    if (dynamicRemovedCount > 0) {
-      if (isEmptyLevel(route.sub)) {
-        removeDynamicRoute(level, route);
-      }
-      return dynamicRemovedCount;
-    }
+  const { child, rest, detach } = branch;
+  const removedCount = removeHandlers(id, child, rest, source, method);
+  if (isEmptyLevel(child)) {
+    detach();
   }
-
-  for (const [index, catchAll] of level.catchAllRoutes.entries()) {
-    const catchAllRemovedCount = removeHandlerFromLevel(
-      id,
-      catchAll.level,
-      source,
-      method,
-    );
-    if (catchAllRemovedCount > 0) {
-      if (isEmptyLevel(catchAll.level)) {
-        level.catchAllRoutes.splice(index, 1);
-      }
-      return catchAllRemovedCount;
-    }
-  }
-
-  return 0;
+  return removedCount;
 }
 
-function removeHandler(id: string, source: MethodTable): number {
-  for (const [method, level] of source) {
-    const removedCount = removeHandlerFromLevel(id, level, source, method);
-    if (removedCount > 0) {
-      if (isEmptyLevel(level)) {
-        source.delete(method);
-      }
-      return removedCount;
-    }
+function rememberPlacement(id: string, placement: Placement): void {
+  const known = placements.get(id);
+  if (!known) {
+    placements.set(id, [placement]);
+    return;
   }
-  return 0;
+  const path = partsOf(placement.location).join("/");
+  const isKnown = known.some(
+    ({ mode, method, location }) =>
+      mode === placement.mode &&
+      method === placement.method &&
+      partsOf(location).join("/") === path,
+  );
+  if (!isKnown) {
+    known.push(placement);
+  }
 }
 
 /** Where a handler is registered: its mode, HTTP method (`any` when absent or `*`), location and priority. */
@@ -251,7 +261,7 @@ export function registerHandler(
   handler: RouteCallback,
 ) {
   const { mode, method, location, priority = HandlerPriority.NORMAL } = route;
-  const parts = location.split("/").filter((part) => part);
+  const parts = partsOf(location);
   const source = roots[mode];
   const routeMethod = methodKey(method);
   let level = source.get(routeMethod);
@@ -317,16 +327,36 @@ export function registerHandler(
   }
   level.handlers.push(identifiableHandler);
   updateExactHandler(source, routeMethod, level);
+  rememberPlacement(id, { mode, method: routeMethod, location });
   handlerCounts[mode] += 1;
 }
 
+/** Removes the handlers registered under `id` at one location, the earliest one when it has several. */
 export function unregisterHandler(id: string) {
-  for (const mode of HANDLER_MODES) {
-    const removedCount = removeHandler(id, roots[mode]);
-    if (removedCount > 0) {
-      handlerCounts[mode] -= removedCount;
-      return;
-    }
+  const known = placements.get(id);
+  const placement = known?.shift();
+  if (!known || !placement) {
+    return;
+  }
+  if (known.length === 0) {
+    placements.delete(id);
+  }
+
+  const { mode, method, location } = placement;
+  const source = roots[mode];
+  const level = source.get(method);
+  if (!level) {
+    return;
+  }
+  handlerCounts[mode] -= removeHandlers(
+    id,
+    level,
+    partsOf(location),
+    source,
+    method,
+  );
+  if (isEmptyLevel(level)) {
+    source.delete(method);
   }
 }
 

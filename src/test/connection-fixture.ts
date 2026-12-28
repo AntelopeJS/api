@@ -1,5 +1,6 @@
 import sinon from "sinon";
 import * as http from "node:http";
+import type * as tls from "node:tls";
 import { HandlerPriority } from "@antelopejs/interface-api";
 import * as coreRuntime from "@antelopejs/interface-core/runtime";
 
@@ -47,12 +48,18 @@ function stubRuntime(): void {
 function singleServerConfig(
   port: number,
   shutdownGracePeriodMs?: number,
+  tlsOptions?: tls.TlsOptions,
 ): Config {
+  const address = { host: TEST_HOST, port };
   return {
     autoListen: false,
     shutdownGracePeriodMs,
     publicBaseUrl: PUBLIC_BASE_URL,
-    servers: [{ protocol: "http", host: TEST_HOST, port }],
+    servers: [
+      tlsOptions
+        ? { protocol: "https", ...address, ...tlsOptions }
+        : { protocol: "http", ...address },
+    ],
   };
 }
 
@@ -60,13 +67,17 @@ export function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** Serves one http server on `port` through the module's lifecycle. */
+/**
+ * Serves one server on `port` through the module's lifecycle: https with
+ * `tlsOptions`, http without.
+ */
 export async function serve(
   port: number,
   shutdownGracePeriodMs?: number,
+  tlsOptions?: tls.TlsOptions,
 ): Promise<void> {
   stubRuntime();
-  await provide(singleServerConfig(port, shutdownGracePeriodMs));
+  await provide(singleServerConfig(port, shutdownGracePeriodMs, tlsOptions));
   start();
   await listenServers();
 }
