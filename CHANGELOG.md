@@ -16,6 +16,12 @@
 
 [compare changes](https://github.com/AntelopeJS/api/compare/v1.10.0...v1.11.0)
 
+### ⚠️ Upgrade notes
+
+- An idle connection now stays open for 65 s, where Node.js closed it after about 6 s. Keep `keepAliveTimeout` of the `servers` entry above the idle timeout of the proxy or load balancer in front. 65 s covers nginx and AWS load balancers, which keep connections for 60 s, but not Google Cloud's load balancer (600 s: set `620000`), Caddy (120 s) or Traefik (90 s). When Node.js serves TLS itself to many clients, a lower value saves memory, and `keepAliveTimeout: 5000` restores the old behaviour.
+- Without `cors.maxAge`, a preflight answer now lets browsers keep it for 10 minutes instead of 5 s. After you tighten the CORS policy, a browser may follow the old one for up to 10 minutes. Set `maxAge: 5` to keep the old behaviour.
+- A complete `200` over 1 KB to a `GET` or a `HEAD` now carries a weak `ETag`, and a request that sends it back in `If-None-Match` gets a `304` without a body. A proxy in front of the module must forward `If-None-Match`, and a client that sends that header itself must accept a `304`. Set `etag: false` to turn it off, or `Cache-Control: no-store` on the answer of a route to keep it out.
+
 ### 🚀 Enhancements
 
 - **openapi:** Write the OpenAPI document of a module at build time ([#231](https://github.com/AntelopeJS/api/pull/231))
