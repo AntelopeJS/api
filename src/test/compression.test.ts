@@ -1,6 +1,7 @@
 import sinon from "sinon";
 import assert from "node:assert";
 import * as http from "node:http";
+import { pbkdf2 } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { HTTPResult } from "@antelopejs/interface-api";
 import { Logging } from "@antelopejs/interface-core/logging";
@@ -23,8 +24,35 @@ const TEXTS = Object.fromEntries(
 );
 const JSON_BODY = JSON.stringify(TEXTS);
 const JSON_BYTES = String(Buffer.byteLength(JSON_BODY));
+/** The least time the server waits before it finds the thread pool stalled. */
+const STALL_MS = 25;
+/** About half a second of work. */
+const HASH_ITERATIONS = 1_000_000;
 const SCRIPT_TYPE = "application/javascript; charset=utf-8";
 const SCRIPT = `window.texts=${JSON_BODY};`;
+
+/** Keeps every thread of the pool on password hashes, and counts the ones that ended. */
+function occupyThreadPool() {
+  const count = 2 * Number(process.env.UV_THREADPOOL_SIZE ?? 4);
+  const hashes = { ended: 0, all: Promise.resolve<unknown>(undefined) };
+  hashes.all = Promise.all(
+    Array.from(
+      { length: count },
+      () =>
+        new Promise<void>((resolve, reject) => {
+          pbkdf2("password", "salt", HASH_ITERATIONS, 64, "sha512", (error) => {
+            hashes.ended += 1;
+            if (error) {
+              reject(error);
+              return;
+            }
+            resolve();
+          });
+        }),
+    ),
+  );
+  return hashes;
+}
 
 interface Answer {
   status: number;
@@ -145,6 +173,33 @@ function compressedCases(): void {
 
     assert.equal(gunzipSync(compressed.body).toString(), JSON_BODY);
     assert.equal(plain.headers["content-length"], JSON_BYTES);
+  });
+
+  it("answers before the password hashes that hold the thread pool end, and as usual after them", async () => {
+    const large = SCRIPT.repeat(50);
+    serve(() => new HTTPResult(200, large, SCRIPT_TYPE));
+    const hashes = occupyThreadPool();
+
+    const answers = [await request(GZIP)];
+    const durations: number[] = [];
+    for (let index = 0; index < 3; index += 1) {
+      const startedAt = performance.now();
+      answers.push(await request(GZIP));
+      durations.push(performance.now() - startedAt);
+    }
+    const endedBefore = hashes.ended;
+    await hashes.all;
+    answers.push(await request(GZIP));
+
+    assert.equal(endedBefore, 0);
+    assert.ok(
+      Math.min(...durations) < STALL_MS,
+      `Each answer waited for the pool again: ${durations.join(", ")} ms`,
+    );
+    for (const { headers, body } of answers) {
+      assert.equal(headers["content-encoding"], "gzip");
+      assert.equal(gunzipSync(body).toString(), large);
+    }
   });
 
   it("keeps the headers of each request apart when they share one HTTPResult", async () => {
