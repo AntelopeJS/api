@@ -24,6 +24,8 @@ const TEXTS = Object.fromEntries(
 );
 const JSON_BODY = JSON.stringify(TEXTS);
 const JSON_BYTES = String(Buffer.byteLength(JSON_BODY));
+/** The least time the server waits before it finds the thread pool stalled. */
+const STALL_MS = 25;
 /** About half a second of work. */
 const HASH_ITERATIONS = 1_000_000;
 const SCRIPT_TYPE = "application/javascript; charset=utf-8";
@@ -178,12 +180,22 @@ function compressedCases(): void {
     serve(() => new HTTPResult(200, large, SCRIPT_TYPE));
     const hashes = occupyThreadPool();
 
-    const answers = [await request(GZIP), await request(GZIP)];
+    const answers = [await request(GZIP)];
+    const durations: number[] = [];
+    for (let index = 0; index < 3; index += 1) {
+      const startedAt = performance.now();
+      answers.push(await request(GZIP));
+      durations.push(performance.now() - startedAt);
+    }
     const endedBefore = hashes.ended;
     await hashes.all;
     answers.push(await request(GZIP));
 
     assert.equal(endedBefore, 0);
+    assert.ok(
+      Math.min(...durations) < STALL_MS,
+      `Each answer waited for the pool again: ${durations.join(", ")} ms`,
+    );
     for (const { headers, body } of answers) {
       assert.equal(headers["content-encoding"], "gzip");
       assert.equal(gunzipSync(body).toString(), large);
