@@ -66,6 +66,12 @@ interface Handshake {
 
 const UNSERVED_GRACE_PERIOD_MS = 0;
 /**
+ * How many connections may wait to be accepted. The system lowers it to its
+ * own limit, `net.core.somaxconn` on Linux. Past it the system drops a new
+ * connection, and its client tries again only after a second.
+ */
+const MAX_BACKLOG = 65_535;
+/**
  * How old a silent connection must be for a close to drop it. A client that
  * has just connected may have its first request on the way: over TLS 1.2 it
  * arrives two round trips after the connection.
@@ -88,7 +94,9 @@ function listenOnce(
       highWaterMark: config.highWaterMark,
     });
     socket.once("error", (error: NodeJS.ErrnoException) => resolve({ error }));
-    socket.listen({ port, host: config.host }, () => resolve({ socket }));
+    socket.listen({ port, host: config.host, backlog: MAX_BACKLOG }, () =>
+      resolve({ socket }),
+    );
   });
 }
 
