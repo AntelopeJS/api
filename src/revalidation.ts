@@ -59,6 +59,9 @@ export function answerNotModified(
   if (!holdsTag(res, tag)) {
     return false;
   }
-  res.writeHead(NOT_MODIFIED_STATUS, lengthlessHeaders(response, res)).end();
+  const headers = lengthlessHeaders(response, res);
+  delete headers["content-type"];
+  res.removeHeader("Content-Type");
+  res.writeHead(NOT_MODIFIED_STATUS, headers).end();
   return true;
 }

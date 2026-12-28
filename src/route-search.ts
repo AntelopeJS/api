@@ -14,6 +14,8 @@ export interface HandlerSearch {
   result: HandlerResult[];
   parameters: Record<string, string>;
   parameterCount: number;
+  /** The parameter of the `::` segment being searched. */
+  catchAll?: string;
   multi: boolean;
   exactPath?: string;
 }
@@ -146,6 +148,7 @@ function searchCatchAllRoutes(
       continue;
     }
 
+    search.catchAll = catchAll.paramName;
     const isFound = searchWithParameter(
       search,
       path.length,
@@ -156,6 +159,7 @@ function searchCatchAllRoutes(
     if (isFound) {
       return;
     }
+    search.catchAll = undefined;
   }
 }
 
@@ -164,6 +168,7 @@ function collectHandlers(search: HandlerSearch, level: RouteLevel): void {
     search.result.push({
       handler: handler.callback,
       parameters: { ...search.parameters },
+      catchAll: search.catchAll,
       priority: handler.priority,
     });
   }
@@ -182,6 +187,7 @@ export function findHandlers(
       search.result.push({
         handler: level.handlers[0].callback,
         parameters: search.parameters,
+        catchAll: search.catchAll,
         priority: level.handlers[0].priority,
       });
     }

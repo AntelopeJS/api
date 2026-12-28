@@ -18,6 +18,7 @@ const TEST_HOST = "127.0.0.1";
 const SOCKET_PATH = "/refusal/socket";
 const PREFIX_ID = "websocket-refusal-prefix";
 const HANDLER_ID = "websocket-refusal-handler";
+const MONITOR_ID = "websocket-refusal-monitor";
 const PUBLIC_BASE_URL = "https://api.example.com/v1/";
 const LISTED_ORIGIN = "https://app.example.com";
 const OTHER_ORIGIN = "https://other.example";
@@ -144,6 +145,7 @@ describe("WebSocket upgrade refusal", () => {
   afterEach(async () => {
     unregisterHandler(PREFIX_ID);
     unregisterHandler(HANDLER_ID);
+    unregisterHandler(MONITOR_ID);
     Events.ModulesStarted.emit();
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -185,6 +187,43 @@ describe("WebSocket upgrade refusal", () => {
     assert.equal(refusal.status, 503);
     assert.equal(refusal.headers["retry-after"], "1");
     assert.equal(refusal.body, "error.server_starting");
+  });
+
+  it("shows the monitors a handshake it refuses", async () => {
+    registerSocket(() => undefined);
+    const monitored = new Promise<number>((resolve) => {
+      registerHandler(
+        MONITOR_ID,
+        { mode: "monitor", method: "GET", location: SOCKET_PATH },
+        ({ connection, response }) => {
+          assert.equal(connection, undefined);
+          resolve(response.getStatus());
+        },
+      );
+    });
+
+    const answered = await new Promise<number | undefined>(
+      (resolve, reject) => {
+        http
+          .get({
+            host: TEST_HOST,
+            port,
+            path: SOCKET_PATH,
+            headers: { Connection: "Upgrade", Upgrade: "websocket" },
+          })
+          .on("response", (response) => {
+            response.resume();
+            resolve(response.statusCode);
+          })
+          .on("error", reject);
+      },
+    );
+    const unseen = new Promise<string>((resolve) => {
+      setTimeout(() => resolve("not monitored"), 500);
+    });
+
+    assert.equal(answered, 400);
+    assert.equal(await Promise.race([monitored, unseen]), 400);
   });
 
   it("answers 400 to a Host header that forms no URL, whatever the origin", async () => {

@@ -33,12 +33,12 @@ function ownHeaderName(response: HTTPResult, name: string): string | undefined {
 
 export function headerOf(
   response: HTTPResult,
-  res: ServerResponse,
+  res: ServerResponse | undefined,
   name: string,
 ): string | undefined {
   const own = ownHeaderName(response, name);
   const value =
-    own === undefined ? res.getHeader(name) : response.peekHeaders()?.[own];
+    own === undefined ? res?.getHeader(name) : response.peekHeaders()?.[own];
   return value === undefined ? undefined : String(value);
 }
 
@@ -50,16 +50,25 @@ function replaceHeader(
   response.addHeader(ownHeaderName(response, name) ?? name, value);
 }
 
-function addVary(response: HTTPResult, res: ServerResponse): void {
+/** Adds the header names of the list `added` that the `Vary` of `response`, else of `res`, does not hold. */
+export function addVary(
+  response: HTTPResult,
+  added: string,
+  res?: ServerResponse,
+): void {
   const vary = headerOf(response, res, "Vary");
-  const names = vary?.split(",").map((name) => name.trim().toLowerCase()) ?? [];
-  if (names.includes("*") || names.includes("accept-encoding")) {
+  const held = vary?.split(",").map((name) => name.trim().toLowerCase()) ?? [];
+  const missing = added
+    .split(",")
+    .map((name) => name.trim())
+    .filter((name) => !held.includes(name.toLowerCase()));
+  if (held.includes("*") || missing.length === 0) {
     return;
   }
   replaceHeader(
     response,
     "Vary",
-    vary ? `${vary}, Accept-Encoding` : "Accept-Encoding",
+    vary ? `${vary}, ${missing.join(", ")}` : missing.join(", "),
   );
 }
 
@@ -68,7 +77,7 @@ function weakTag(tag: string): string {
 }
 
 function alignNotModified(response: HTTPResult, res: ServerResponse): void {
-  addVary(response, res);
+  addVary(response, "Accept-Encoding", res);
   const tag = headerOf(response, res, "ETag");
   if (tag && res.req.headers["if-none-match"]?.includes(weakTag(tag))) {
     replaceHeader(response, "ETag", weakTag(tag));
@@ -146,7 +155,7 @@ export function negotiateGzip(
   if (!isCompressible(response, res)) {
     return false;
   }
-  addVary(response, res);
+  addVary(response, "Accept-Encoding", res);
   return acceptsGzip(res.req.headers["accept-encoding"]?.toString());
 }
 

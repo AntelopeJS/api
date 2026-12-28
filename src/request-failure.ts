@@ -5,20 +5,40 @@ import { Logging } from "@antelopejs/interface-core/logging";
 
 import { writeStreamOf } from "./compression";
 
+/** A DNS name of 253 characters, its trailing dot and a port of 5 digits. */
+const MAX_AUTHORITY_LENGTH = 260;
+/** Captures the authority of a URL where the parser finds it: after any run of slashes, which may hold tabs. */
+const URL_AUTHORITY = /^[a-z]+:[/\\\t]*([^/\\?#]*)/i;
+
+/**
+ * Whether `url` names a host longer than any DNS name. The URL parser takes
+ * time that grows with the square of that length: about 10 ms for a
+ * percent-encoded host of 16 KB.
+ */
+function hasOversizedAuthority(url: string): boolean {
+  const authority = URL_AUTHORITY.exec(url)?.[1] ?? "";
+  return authority.length > MAX_AUTHORITY_LENGTH;
+}
+
 /**
  * The URL of `req`, or `undefined` when its target and `Host` header do not
- * form one, such as the target `//` or the host `a b`.
+ * form one, such as the host `a b`, or when either names a host too long to
+ * exist. An origin-form target (one that starts with `/`) resolves against the
+ * `Host` header, so a leading `//` stays part of the path and never supplies
+ * an authority of its own.
  */
 export function requestUrl(
   req: IncomingMessage,
   protocol: string,
 ): URL | undefined {
-  return (
-    URL.parse(
-      req.url || "",
-      `${protocol}://${req.headers.host || "localhost"}`,
-    ) ?? undefined
-  );
+  const target = req.url || "";
+  const base = `${protocol}://${req.headers.host || "localhost"}`;
+  const isOriginForm = target.startsWith("/");
+  const input = isOriginForm ? base + target : target;
+  if (hasOversizedAuthority(input) || hasOversizedAuthority(base)) {
+    return undefined;
+  }
+  return URL.parse(input, isOriginForm ? undefined : base) ?? undefined;
 }
 
 /** The answer to a request whose URL {@link requestUrl} cannot parse. */

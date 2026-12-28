@@ -136,6 +136,24 @@ function revalidatedCases(): void {
     assert.deepEqual(statuses, [200, 200]);
   });
 
+  it("gives the 304 no Content-Type, which the 200 may not have sent", async () => {
+    let isRaw = false;
+    register(({ rawResponse }) => {
+      if (!isRaw) {
+        return withHeader("content-type", "text/html");
+      }
+      rawResponse.setHeader("Content-Type", "text/html");
+      return new HTTPResult(200, ROWS);
+    });
+    const tag = await readTag();
+
+    for (isRaw of [false, true]) {
+      const { status, headers } = await request({ "if-none-match": tag });
+      assert.equal(status, 304);
+      assert.equal(headers["content-type"], undefined);
+    }
+  });
+
   it("answers each client on its own when they share one HTTPResult", async () => {
     const shared = new HTTPResult(200, ROWS);
     register(() => shared);

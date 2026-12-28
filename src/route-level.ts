@@ -38,6 +38,8 @@ export class RouteLevel {
 export interface HandlerResult {
   handler: RouteCallback;
   parameters: Record<string, string>;
+  /** The parameter a `::` segment captured, when the match has one. */
+  catchAll?: string;
   priority: HandlerPriority;
 }
 
@@ -56,6 +58,9 @@ const special = new Set([
   ",",
 ]);
 
+/** A space as a request sends it, and as the canonical spelling keeps it. */
+const ENCODED_SPACE = "%20";
+
 export function compileDynamicRoute(part: string): DynamicRoute {
   const mapping = [];
   const pattern = ["^"];
@@ -64,10 +69,12 @@ export function compileDynamicRoute(part: string): DynamicRoute {
     if (special.has(char)) {
       if (word) {
         mapping.push(word.join(""));
-        pattern.push(`([^\\${char}]*)`);
+        pattern.push(
+          char === " " ? `((?:(?!${ENCODED_SPACE}).)*)` : `([^\\${char}]*)`,
+        );
         word = undefined;
       }
-      pattern.push(`\\${char}`);
+      pattern.push(char === " " ? ENCODED_SPACE : `\\${char}`);
     } else if (char === ":") {
       if (word) {
         throw new Error("Invalid URL parameter");
@@ -96,8 +103,8 @@ export function compileDynamicRoute(part: string): DynamicRoute {
   }
   return {
     match: new RegExp(pattern.join("")),
-    requiredPrefix: part.slice(0, firstParameter),
-    requiredSuffix: part.slice(suffixStart),
+    requiredPrefix: part.slice(0, firstParameter).replace(/ /g, ENCODED_SPACE),
+    requiredSuffix: part.slice(suffixStart).replace(/ /g, ENCODED_SPACE),
     parameterName: mapping.length === 1 ? mapping[0] : undefined,
     parameterNames: mapping,
     sub: new RouteLevel(),

@@ -210,6 +210,47 @@ function headFallbackCases(): void {
     assert.equal((await request("/head-fallback/own")).status, 200);
   });
 
+  it("answers HEAD from the route GET selects, not from one for any method", async () => {
+    register(
+      "head-any-get",
+      { mode: "handler", method: "GET", location: "/head-any/item" },
+      "get",
+    );
+    registeredIds.add("head-any-catch-all");
+    registerHandler(
+      "head-any-catch-all",
+      { mode: "handler", method: "any", location: "/head-any/::path" },
+      () => new HTTPResult(202, "any"),
+    );
+
+    for (const method of ["GET", "HEAD"]) {
+      const statuses = await Promise.all(
+        ["/head-any/item", "/head-any/other"].map(
+          async (path) => (await request(path, method)).status,
+        ),
+      );
+      assert.deepEqual(statuses, [200, 202], method);
+    }
+  });
+
+  it("runs the GET prefixes for a HEAD request that a route for any method answers", async () => {
+    register(
+      "head-any-handler",
+      { mode: "handler", method: "any", location: "/head-any/guarded" },
+      "any",
+    );
+    registeredIds.add("head-any-prefix");
+    registerHandler(
+      "head-any-prefix",
+      { mode: "prefix", method: "GET", location: "/head-any/guarded" },
+      () => new HTTPResult(401, "refused"),
+    );
+
+    assert.equal((await request("/head-any/guarded")).status, 401);
+    assert.equal((await request("/head-any/guarded", "HEAD")).status, 401);
+    assert.equal((await request("/head-any/guarded", "POST")).status, 200);
+  });
+
   it("runs only the HEAD middleware when a HEAD handler is registered", async () => {
     register(
       "head-direct-handler",
