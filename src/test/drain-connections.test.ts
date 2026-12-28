@@ -17,6 +17,7 @@ import {
   SUCCESS_STATUS,
   TEST_HOST,
   delay,
+  holdTimeouts,
   register,
   registerSlowRoute,
   request,
@@ -36,7 +37,6 @@ const DRAIN_INVALID_GRACE_PATH = `${ROUTE_ROOT}/drain-invalid-grace`;
 const DRAIN_SHORT_GRACE_PATH = `${ROUTE_ROOT}/drain-short-grace`;
 const SHORT_GRACE_PERIOD_MS = 100;
 const DRAINED_RESPONSE_MS = 2000;
-const DRAINED_TEST_TIMEOUT_MS = 2 * DRAINED_RESPONSE_MS;
 const SILENT_PORT = 25600;
 const SILENT_TLS_PORT = 25610;
 const HALF_HEADERS_PORT = 25620;
@@ -80,8 +80,8 @@ function registerDependentRoute(path: string, durationMs: number) {
 
 /**
  * Serves a route answering after `durationMs`, sends it a request and
- * drains once the request is handled. Resolves, after the drain, with the
- * pending response.
+ * drains once the request is handled, on a clock that then reaches the
+ * answer. Resolves, after the drain, with the pending response.
  */
 async function drainDuringRequest(
   port: number,
@@ -91,11 +91,14 @@ async function drainDuringRequest(
 ): Promise<{ response: Promise<CapturedResponse> }> {
   const received = registerSlowRoute(path, durationMs);
   await serve(port, shutdownGracePeriodMs);
+  const clock = holdTimeouts();
   const response = request(port, path);
   response.catch(() => undefined);
   await received;
 
-  await drain();
+  const draining = drain();
+  await clock.tickAsync(durationMs);
+  await draining;
 
   return { response };
 }
@@ -157,10 +160,14 @@ function holdableTransport(socket: net.Socket) {
   };
 }
 
+/** Drains on a clock that runs `SETTLE_MS` ahead at each turn. */
 async function measureDrain(): Promise<number> {
-  const startedAt = Date.now();
+  const clock = holdTimeouts();
+  const startedAt = clock.now;
+  const ticking = setInterval(() => clock.tick(SETTLE_MS));
   await drain();
-  return Date.now() - startedAt;
+  clearInterval(ticking);
+  return clock.now - startedAt;
 }
 
 function assertDrainedEarly(drainDuration: number): void {
@@ -279,19 +286,19 @@ describe("Draining at shutdown", () => {
       LONG_RESPONSE_MS,
     );
     await serve(DRAIN_THEN_STOP_PORT, LONG_GRACE_PERIOD_MS);
+    const clock = holdTimeouts();
     const response = request(DRAIN_THEN_STOP_PORT, DRAIN_THEN_STOP_PATH);
     await route.received;
 
     const draining = drain();
-    await stop();
-    route.stopDependency();
+    const stopping = stop().then(route.stopDependency);
+    await clock.tickAsync(LONG_RESPONSE_MS);
 
     assert.equal((await response).status, SUCCESS_STATUS);
-    await draining;
+    await Promise.all([draining, stopping]);
   });
 
-  it("answers a 2 s request in flight without shutdownGracePeriodMs", async function () {
-    this.timeout(DRAINED_TEST_TIMEOUT_MS);
+  it("answers a 2 s request in flight without shutdownGracePeriodMs", async () => {
     const { response } = await drainDuringRequest(
       DRAIN_DEFAULT_GRACE_PORT,
       DRAIN_DEFAULT_GRACE_PATH,
@@ -304,8 +311,7 @@ describe("Draining at shutdown", () => {
     });
   });
 
-  it("answers a 2 s request in flight when shutdownGracePeriodMs is not a number", async function () {
-    this.timeout(DRAINED_TEST_TIMEOUT_MS);
+  it("answers a 2 s request in flight when shutdownGracePeriodMs is not a number", async () => {
     const { response } = await drainDuringRequest(
       DRAIN_INVALID_GRACE_PORT,
       DRAIN_INVALID_GRACE_PATH,

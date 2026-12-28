@@ -15,6 +15,7 @@ import {
   TEST_HOST,
   delay,
   handledRequests,
+  holdTimeouts,
   register,
   registerSlowRoute,
   request,
@@ -53,8 +54,6 @@ const FAST_RESPONSE_SETTLE_MS = 50;
 const OK_STATUS_LINE = /HTTP\/1\.1 200 OK/g;
 const SOCKET_PATH = `${ROUTE_ROOT}/socket`;
 const STREAM_EVENT = "data: ready\n\n";
-const STOP_MARGIN_MS = 1000;
-const STOP_DEADLINE_MS = DEFAULT_SHUTDOWN_GRACE_PERIOD_MS + STOP_MARGIN_MS;
 
 async function measureStop(): Promise<number> {
   const startedAt = Date.now();
@@ -168,14 +167,15 @@ describe("Stopping with open connections", () => {
     const stream = await openStream(STREAM_PORT);
     stream.on("error", () => undefined);
     const streamClosed = waitForClose(stream);
+    const clock = holdTimeouts();
 
-    const stopDuration = await measureStop();
+    const stopping = stop();
+    await clock.tickAsync(DEFAULT_SHUTDOWN_GRACE_PERIOD_MS - 1);
+    assert.equal(stream.closed, false);
+    await clock.tickAsync(1);
 
-    assert.ok(
-      stopDuration < STOP_DEADLINE_MS,
-      `Stop took ${stopDuration} ms with an open event stream`,
-    );
     await streamClosed;
+    await stopping;
   });
 
   it("lets an in-flight request complete", async () => {
@@ -201,14 +201,13 @@ describe("Stopping with open connections", () => {
     await serve(WEBSOCKET_PORT);
     const socket = await openWebSocket(WEBSOCKET_PORT);
     const socketClosed = waitForClose(socket);
+    const clock = holdTimeouts();
 
-    const stopDuration = await measureStop();
+    const stopping = stop();
+    await clock.tickAsync(DEFAULT_SHUTDOWN_GRACE_PERIOD_MS);
 
-    assert.ok(
-      stopDuration < STOP_DEADLINE_MS,
-      `Stop took ${stopDuration} ms with an open websocket`,
-    );
     await socketClosed;
+    await stopping;
   });
 });
 
@@ -265,10 +264,12 @@ describe("Stopping under a configured grace period", () => {
   it("lets a request outlive the default grace period under a longer configured one", async () => {
     const received = registerSlowRoute(LONG_PATH, LONG_RESPONSE_MS);
     await serve(LONG_REQUEST_PORT, LONG_GRACE_PERIOD_MS);
+    const clock = holdTimeouts();
     const response = request(LONG_REQUEST_PORT, LONG_PATH);
     await received;
 
     const stopping = stop();
+    await clock.tickAsync(LONG_RESPONSE_MS);
 
     assert.deepEqual(await response, {
       status: SUCCESS_STATUS,

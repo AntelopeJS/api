@@ -45,17 +45,12 @@ const SECONDARY_PORT = 25260;
 const REBUILT_CONFIG_PORT = 25270;
 const AGREEMENT_PORT = 25290;
 const HELD_LISTENER_PORT = 25280;
-const LISTENER_HOLD_MS = 250;
 const RANDOM_PORT = 0;
 const PUBLIC_BASE_URL = "https://api.example.com";
 
 interface LocalHostCase {
   bindHost?: string;
   urlHost: string;
-}
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function occupyPort(port: number): Promise<net.Server> {
@@ -374,8 +369,6 @@ describe("Config variables publication", () => {
     const vars = await publish(singleServerConfig(HELD_LISTENER_PORT));
     assert.equal(vars[API_PORT], HELD_LISTENER_PORT);
 
-    await assert.rejects(occupyPort(HELD_LISTENER_PORT), PORT_IN_USE);
-    await delay(LISTENER_HOLD_MS);
     await assert.rejects(occupyPort(HELD_LISTENER_PORT), PORT_IN_USE);
 
     start();

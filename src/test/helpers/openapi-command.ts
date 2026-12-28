@@ -34,7 +34,7 @@ export function openApiOf(entry: string, module = ROOT): OpenApiDocument {
       join(ROOT, "dist", "openapi", "cli.js"),
       `--module=${module}`,
       `--entry=${join(ROOT, "dist", "test", entry)}`,
-      `--tsconfig=${join(ROOT, "tsconfig.json")}`,
+      `--tsconfig=${join(module, "tsconfig.json")}`,
       `--out=${out}`,
     ]);
     const document: unknown = JSON.parse(readFileSync(out, "utf8"));
