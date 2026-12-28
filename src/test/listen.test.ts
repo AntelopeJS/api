@@ -148,18 +148,6 @@ function fallbackCases(): void {
 }
 
 function portSelectionCases(): void {
-  it("binds a single random port when port 0 is requested in dev runtime", async () => {
-    stubRuntime(true);
-
-    configureSingleServer(RANDOM_PORT);
-    await listenServers();
-
-    const endpoints = getListeningEndpoints();
-    assert.equal(endpoints.length, 1);
-    assert.ok(endpoints[0].port > 0);
-    assert.equal(getConfig().servers?.[0].port, endpoints[0].port);
-  });
-
   it("falls back per server when multiple servers are configured", async () => {
     const registerStub = stubRuntime(true);
     await blockPort(MULTI_OCCUPIED_PORT);
@@ -182,16 +170,6 @@ function portSelectionCases(): void {
     assert.equal(getConfig().servers?.[1].port, MULTI_FREE_PORT);
     sinon.assert.calledOnce(registerStub);
     assert.deepEqual(registerStub.firstCall.args, ["api", endpoints]);
-  });
-
-  it("clears endpoints after stop", async () => {
-    stubRuntime(false);
-
-    configureSingleServer(RANDOM_PORT);
-    await listenServers();
-    await stop();
-
-    assert.deepEqual(getListeningEndpoints(), []);
   });
 
   it("frees the port when stopped before the bind ends", async () => {

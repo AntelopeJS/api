@@ -22,7 +22,7 @@ import {
 export const TEST_HOST = "127.0.0.1";
 export const ROUTE_ROOT = "/stop-connections";
 const PUBLIC_BASE_URL = "https://api.example.com";
-export const SLOW_RESPONSE_MS = 200;
+export const SLOW_RESPONSE_MS = 100;
 export const LONG_RESPONSE_MS = 1500;
 export const LONG_GRACE_PERIOD_MS = 3000;
 export const SLOW_RESPONSE_BODY = "done";
@@ -65,6 +65,14 @@ function singleServerConfig(
 
 export function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Holds every `setTimeout` of the server and its routes until the test ticks
+ * the returned clock. `restoreServerAfterEach` gives the real one back.
+ */
+export function holdTimeouts(): sinon.SinonFakeTimers {
+  return sinon.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 }
 
 /**
@@ -128,24 +136,16 @@ export function register(
 
 /**
  * Registers a route answering after `durationMs`; the promise resolves once
- * `requestCount` requests are being handled.
+ * a request is being handled.
  */
-export function registerSlowRoute(
-  path: string,
-  durationMs: number,
-  requestCount = 1,
-) {
-  let handled = 0;
+export function registerSlowRoute(path: string, durationMs: number) {
   let markReceived: () => void = () => undefined;
   const received = new Promise<void>((resolve) => {
     markReceived = resolve;
   });
   register("handler", path, async () => {
-    handled += 1;
     handledRequests.count += 1;
-    if (handled === requestCount) {
-      markReceived();
-    }
+    markReceived();
     await delay(durationMs);
     return SLOW_RESPONSE_BODY;
   });

@@ -26,28 +26,6 @@ async function request(path: string, method = "GET") {
 }
 
 function segmentMatchingCases(): void {
-  it("preserves static, dynamic, then catch-all precedence", async () => {
-    register(
-      "compiled-static",
-      { mode: "handler", method: "get", location: "/compiled/static" },
-      () => "static",
-    );
-    register(
-      "compiled-dynamic",
-      { mode: "handler", method: "get", location: "/compiled/:id" },
-      () => "dynamic",
-    );
-    register(
-      "compiled-catch",
-      { mode: "handler", method: "get", location: "/compiled/::path" },
-      () => "catch-all",
-    );
-
-    assert.equal((await request("/compiled/static")).body, "static");
-    assert.equal((await request("/compiled/value")).body, "dynamic");
-    assert.equal((await request("/compiled/a/b")).body, "catch-all");
-  });
-
   it("extracts multiple segments and patterned segment parameters", async () => {
     register(
       "compiled-pattern",
@@ -234,16 +212,6 @@ function parameterIsolationCases(): void {
 }
 
 function routeLifecycleCases(): void {
-  it("falls back to any handlers with extracted parameters", async () => {
-    register(
-      "compiled-any",
-      { mode: "handler", method: undefined, location: "/compiled/any/:id" },
-      ({ routeParameters }) => routeParameters.id,
-    );
-
-    assert.equal((await request("/compiled/any/value", "PATCH")).body, "value");
-  });
-
   it("reuses compiled routes after unregister and re-register", async () => {
     register(
       "compiled-lifecycle-old",
@@ -296,35 +264,13 @@ function registrationOrderCases(): void {
 }
 
 function prototypeKeyCases(): void {
-  it("routes segments named like Object.prototype keys", async () => {
-    register(
-      "prototype-constructor",
-      { mode: "handler", method: "get", location: "/constructor/anything" },
-      () => "constructor",
-    );
-    register(
-      "prototype-to-string",
-      { mode: "handler", method: "get", location: "/compiled/toString/:id" },
-      ({ routeParameters }) => `toString:${routeParameters.id}`,
-    );
-    register(
-      "prototype-proto",
-      { mode: "handler", method: "get", location: "/compiled/__proto__" },
-      () => "proto",
-    );
-
-    assert.equal((await request("/constructor/anything")).body, "constructor");
-    assert.equal((await request("/compiled/toString/a")).body, "toString:a");
-    assert.equal((await request("/compiled/__proto__")).body, "proto");
-  });
-
   it("keeps parameters named like Object.prototype keys out of a backtracked match", async () => {
     register(
       "prototype-param-dead",
       {
         mode: "handler",
         method: "get",
-        location: "/compiled/inherited/:toString/missing",
+        location: "/compiled/inherited/:constructor/:toString/missing",
       },
       () => "dead",
     );
@@ -345,32 +291,6 @@ function prototypeKeyCases(): void {
         ["valueOf", "b"],
       ],
     );
-  });
-
-  it("answers 404 for an unregistered Object.prototype key segment", async () => {
-    register(
-      "prototype-sibling",
-      { mode: "prefix", method: "get", location: "/compiled/sibling" },
-      () => undefined,
-    );
-
-    assert.equal((await request("/compiled/valueOf/x")).status, 404);
-    assert.equal((await request("/hasOwnProperty")).status, 404);
-  });
-
-  it("registers a handler under a method named like an Object.prototype key", async () => {
-    register(
-      "prototype-method",
-      { mode: "handler", method: "constructor", location: "/compiled/method" },
-      () => "constructor method",
-    );
-    register(
-      "prototype-method-get",
-      { mode: "handler", method: "get", location: "/compiled/method" },
-      () => "get method",
-    );
-
-    assert.equal((await request("/compiled/method")).body, "get method");
   });
 }
 

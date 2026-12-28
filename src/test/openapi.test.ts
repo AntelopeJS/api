@@ -285,6 +285,11 @@ describe("antelope-openapi, on a module without a main file", () => {
     const module = mkdtempSync(join(__dirname, "no-main-"));
     const manifest = JSON.stringify({ name: "no-main", version: "1.0.0" });
     writeFileSync(join(module, "package.json"), manifest);
+    const project = {
+      files: ["package.json"],
+      compilerOptions: { resolveJsonModule: true, noLib: true, types: [] },
+    };
+    writeFileSync(join(module, "tsconfig.json"), JSON.stringify(project));
     try {
       const { info } = openApiOf("openapi-routes.js", module);
       assert.deepEqual(info, { title: "no-main", version: "1.0.0" });

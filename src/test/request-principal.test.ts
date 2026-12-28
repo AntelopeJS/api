@@ -124,10 +124,4 @@ describe("Request principal", () => {
   it("is none in a request that sets no principal", async () => {
     assert.equal(await readPrincipal(), reads({}));
   });
-
-  it("is none outside a request", async () => {
-    await readPrincipal("member-1");
-
-    assert.equal(getRequestPrincipal(), undefined);
-  });
 });

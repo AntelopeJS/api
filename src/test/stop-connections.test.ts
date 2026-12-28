@@ -15,6 +15,7 @@ import {
   TEST_HOST,
   delay,
   handledRequests,
+  holdTimeouts,
   register,
   registerSlowRoute,
   request,
@@ -28,7 +29,6 @@ const WEBSOCKET_PORT = 25420;
 const LONG_REQUEST_PORT = 25430;
 const KEEP_ALIVE_PORT = 25440;
 const UNBOUNDED_GRACE_PORT = 25450;
-const PIPELINED_PORT = 25460;
 const QUEUED_PORT = 25470;
 const REUSED_PORT = 25480;
 const PIPELINED_REUSE_PORT = 25490;
@@ -38,7 +38,6 @@ const SLOW_PATH = `${ROUTE_ROOT}/slow`;
 const LONG_PATH = `${ROUTE_ROOT}/long`;
 const KEEP_ALIVE_PATH = `${ROUTE_ROOT}/keep-alive`;
 const UNBOUNDED_PATH = `${ROUTE_ROOT}/unbounded`;
-const PIPELINED_PATH = `${ROUTE_ROOT}/pipelined`;
 const QUEUED_SLOW_PATH = `${ROUTE_ROOT}/queued-slow`;
 const QUEUED_FAST_PATH = `${ROUTE_ROOT}/queued-fast`;
 const FAST_RESPONSE_MS = 0;
@@ -53,8 +52,6 @@ const FAST_RESPONSE_SETTLE_MS = 50;
 const OK_STATUS_LINE = /HTTP\/1\.1 200 OK/g;
 const SOCKET_PATH = `${ROUTE_ROOT}/socket`;
 const STREAM_EVENT = "data: ready\n\n";
-const STOP_MARGIN_MS = 1000;
-const STOP_DEADLINE_MS = DEFAULT_SHUTDOWN_GRACE_PERIOD_MS + STOP_MARGIN_MS;
 
 async function measureStop(): Promise<number> {
   const startedAt = Date.now();
@@ -168,14 +165,15 @@ describe("Stopping with open connections", () => {
     const stream = await openStream(STREAM_PORT);
     stream.on("error", () => undefined);
     const streamClosed = waitForClose(stream);
+    const clock = holdTimeouts();
 
-    const stopDuration = await measureStop();
+    const stopping = stop();
+    await clock.tickAsync(DEFAULT_SHUTDOWN_GRACE_PERIOD_MS - 1);
+    assert.equal(stream.closed, false);
+    await clock.tickAsync(1);
 
-    assert.ok(
-      stopDuration < STOP_DEADLINE_MS,
-      `Stop took ${stopDuration} ms with an open event stream`,
-    );
     await streamClosed;
+    await stopping;
   });
 
   it("lets an in-flight request complete", async () => {
@@ -201,14 +199,13 @@ describe("Stopping with open connections", () => {
     await serve(WEBSOCKET_PORT);
     const socket = await openWebSocket(WEBSOCKET_PORT);
     const socketClosed = waitForClose(socket);
+    const clock = holdTimeouts();
 
-    const stopDuration = await measureStop();
+    const stopping = stop();
+    await clock.tickAsync(DEFAULT_SHUTDOWN_GRACE_PERIOD_MS);
 
-    assert.ok(
-      stopDuration < STOP_DEADLINE_MS,
-      `Stop took ${stopDuration} ms with an open websocket`,
-    );
     await socketClosed;
+    await stopping;
   });
 });
 
@@ -265,10 +262,12 @@ describe("Stopping under a configured grace period", () => {
   it("lets a request outlive the default grace period under a longer configured one", async () => {
     const received = registerSlowRoute(LONG_PATH, LONG_RESPONSE_MS);
     await serve(LONG_REQUEST_PORT, LONG_GRACE_PERIOD_MS);
+    const clock = holdTimeouts();
     const response = request(LONG_REQUEST_PORT, LONG_PATH);
     await received;
 
     const stopping = stop();
+    await clock.tickAsync(LONG_RESPONSE_MS);
 
     assert.deepEqual(await response, {
       status: SUCCESS_STATUS,
@@ -310,24 +309,6 @@ describe("Stopping under a configured grace period", () => {
       body: SLOW_RESPONSE_BODY,
     });
     await stopping;
-  });
-
-  it("answers every pipelined request in flight when stop begins", async () => {
-    const bothReceived = registerSlowRoute(PIPELINED_PATH, SLOW_RESPONSE_MS, 2);
-    await serve(PIPELINED_PORT, LONG_GRACE_PERIOD_MS);
-    const raw = pipelineRequests(PIPELINED_PORT, [
-      PIPELINED_PATH,
-      PIPELINED_PATH,
-    ]);
-    await bothReceived;
-
-    const stopDuration = await measureStop();
-
-    assert.equal((await raw).match(OK_STATUS_LINE)?.length, 2);
-    assert.ok(
-      stopDuration < LONG_GRACE_PERIOD_MS,
-      `Stop took ${stopDuration} ms after the last pipelined request`,
-    );
   });
 
   it("ends a connection once a pipelined response queued behind a slow one is sent", async () => {

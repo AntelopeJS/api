@@ -1,3 +1,4 @@
+import sinon from "sinon";
 import assert from "node:assert";
 import { once } from "node:events";
 import * as net from "node:net";
@@ -23,7 +24,7 @@ const CHUNK = "x".repeat(16 * 1024);
 const CHUNKS = 16;
 const ENCODED_CHUNK = `${CHUNK.length.toString(16)}\r\n${CHUNK}\r\n`;
 const LAST_CHUNK = "0\r\n\r\n";
-const SEND_INTERVAL_MS = 50;
+const SEND_INTERVAL_MS = 500;
 /** Longer than the server waits for the rest of a body nobody reads. */
 const SLOW_READ_MS = 5500;
 
@@ -40,12 +41,14 @@ async function openUpload(port: number, path: string): Promise<net.Socket> {
 
 /**
  * Sends a whole upload and, once `answerEnd` arrives, a GET on the same
- * connection. Resolves with the status codes read until the server closes.
+ * connection, then calls `onAnswered`. Resolves with the status codes read
+ * until the server closes.
  */
 async function uploadThenGet(
   port: number,
   path: string,
   answerEnd: string,
+  onAnswered: () => void = () => undefined,
 ): Promise<string[]> {
   const socket = await openUpload(port, path);
   socket.write(LAST_CHUNK);
@@ -58,19 +61,21 @@ async function uploadThenGet(
       socket.write(
         `GET /upload/next HTTP/1.1\r\nHost: ${TEST_HOST}\r\nConnection: close\r\n\r\n`,
       );
+      onAnswered();
     }
   });
   await once(socket, "close");
   return [...answers.matchAll(/HTTP\/1\.1 (\d+)/g)].map(([, status]) => status);
 }
 
-/** Counts the bytes of a body, pausing after the first chunk. */
-async function readSlowly(context: RequestContext): Promise<number> {
+/** Counts the bytes of a body, holding the first chunk until `released`. */
+async function readSlowly(
+  context: RequestContext,
+  released: Promise<void>,
+): Promise<number> {
   let length = 0;
   for await (const chunk of StreamBody(context)) {
-    await new Promise((resolve) =>
-      setTimeout(resolve, length === 0 ? SLOW_READ_MS : 0),
-    );
+    await released;
     length += chunk.length;
   }
   return length;
@@ -80,11 +85,18 @@ describe("The connection of an upload no handler reads to its end", () => {
   let server: net.Server;
   let port: number;
   let lateBody: Promise<number>;
+  let clock: sinon.SinonFakeTimers;
+  let releaseReader: () => void;
   const routes = {
     "/upload/refused": (context) =>
       ReadBody(context, UPLOAD_LIMIT).then(() => "read"),
     "/upload/early": (context) => {
-      lateBody = readSlowly(context);
+      lateBody = readSlowly(
+        context,
+        new Promise((resolve) => {
+          releaseReader = resolve;
+        }),
+      );
       return "accepted";
     },
     "/upload/next": () => "next",
@@ -107,6 +119,12 @@ describe("The connection of an upload no handler reads to its end", () => {
     port = address.port;
   });
 
+  beforeEach(() => {
+    clock = sinon.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  });
+
+  afterEach(() => clock.restore());
+
   after(async () => {
     Object.keys(routes).forEach(unregisterHandler);
     await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -120,10 +138,17 @@ describe("The connection of an upload no handler reads to its end", () => {
   });
 
   it("leaves the body to a handler that answers first and reads on", async () => {
-    assert.deepEqual(await uploadThenGet(port, "/upload/early", "accepted"), [
-      "200",
-      "200",
-    ]);
+    const statuses = await uploadThenGet(
+      port,
+      "/upload/early",
+      "accepted",
+      () => {
+        clock.tick(SLOW_READ_MS);
+        releaseReader();
+      },
+    );
+
+    assert.deepEqual(statuses, ["200", "200"]);
     assert.equal(await lateBody, CHUNK.length * CHUNKS);
   });
 
@@ -131,14 +156,14 @@ describe("The connection of an upload no handler reads to its end", () => {
     const socket = await openUpload(port, "/upload/refused");
     socket.resume();
     socket.on("error", () => undefined);
-    const start = Date.now();
-    const sending = setInterval(
-      () => socket.write(ENCODED_CHUNK),
-      SEND_INTERVAL_MS,
-    );
+    const start = clock.now;
+    const sending = setInterval(() => {
+      socket.write(ENCODED_CHUNK);
+      clock.tick(SEND_INTERVAL_MS);
+    });
     await new Promise((resolve) => socket.once("close", resolve));
     clearInterval(sending);
 
-    assert.ok(Date.now() - start < 10_000);
+    assert.ok(clock.now - start < 10_000);
   });
 });
