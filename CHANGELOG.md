@@ -1,5 +1,55 @@
 # Changelog
 
+## v1.11.0
+
+[compare changes](https://github.com/AntelopeJS/api/compare/v1.10.0...v1.11.0)
+
+### 🚀 Enhancements
+
+- **openapi:** Write the OpenAPI document of a module at build time ([#231](https://github.com/AntelopeJS/api/pull/231))
+- **server:** Publish each HTTP request on a diagnostics channel ([#230](https://github.com/AntelopeJS/api/pull/230))
+- **server:** Answer 304 when the client holds the current body ([#239](https://github.com/AntelopeJS/api/pull/239))
+
+### 🔥 Performance
+
+- **server:** Send small writes at once on accepted connections ([#233](https://github.com/AntelopeJS/api/pull/233))
+- **server:** End silent connections at once on shutdown ([#234](https://github.com/AntelopeJS/api/pull/234))
+- **routing:** Remove a route without walking the route tree ([#232](https://github.com/AntelopeJS/api/pull/232))
+- **server:** Keep idle connections open for 65 s ([#246](https://github.com/AntelopeJS/api/pull/246))
+- **cors:** Let browsers cache a preflight for 10 minutes ([#247](https://github.com/AntelopeJS/api/pull/247))
+- **server:** Queue every connection of a burst the system allows ([#243](https://github.com/AntelopeJS/api/pull/243))
+
+### 🩹 Fixes
+
+- **server:** Decode path parameters before a route reads them ([#229](https://github.com/AntelopeJS/api/pull/229))
+- **server:** Correct port binding, cut streams and route removal ([#236](https://github.com/AntelopeJS/api/pull/236))
+- **openapi:** Describe routes as the server runs them ([#237](https://github.com/AntelopeJS/api/pull/237))
+- **server:** Answer the next request after a refused upload ([#238](https://github.com/AntelopeJS/api/pull/238))
+- **server:** Let a client that just connected send its first request ([#240](https://github.com/AntelopeJS/api/pull/240))
+- **server:** Correct connection, origin and header handling, and move to interface-api 0.5 ([#248](https://github.com/AntelopeJS/api/pull/248))
+- **server:** Answer while the thread pool is held by slow work ([#242](https://github.com/AntelopeJS/api/pull/242))
+- **server:** Destroy a stream body when its client leaves ([#235](https://github.com/AntelopeJS/api/pull/235))
+
+### 📖 Documentation
+
+- **changelog:** Add the upgrade notes of 1.10.0 ([#227](https://github.com/AntelopeJS/api/pull/227))
+
+### 📦 Build
+
+- Leave the compiled tests out of the published package ([#245](https://github.com/AntelopeJS/api/pull/245))
+
+### 🏡 Chore
+
+- **deps:** Update non-major dependencies ([#241](https://github.com/AntelopeJS/api/pull/241))
+
+### ✅ Tests
+
+- Hold the clock in slow tests and remove duplicate ones ([#244](https://github.com/AntelopeJS/api/pull/244))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v1.10.0
 
 [compare changes](https://github.com/AntelopeJS/api/compare/v1.9.0...v1.10.0)
