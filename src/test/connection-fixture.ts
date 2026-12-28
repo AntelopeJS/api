@@ -27,6 +27,22 @@ export const LONG_RESPONSE_MS = 1500;
 export const LONG_GRACE_PERIOD_MS = 3000;
 export const SLOW_RESPONSE_BODY = "done";
 export const SUCCESS_STATUS = 200;
+const TLS_CIPHERS = "PSK-AES128-GCM-SHA256";
+const PRESHARED_KEY = Buffer.from("connection-fixture");
+
+/** Serves TLS with a key both sides know, so no test needs a certificate. */
+export const TLS_SERVER_OPTIONS: tls.TlsOptions = {
+  ciphers: TLS_CIPHERS,
+  pskCallback: () => PRESHARED_KEY,
+};
+
+/** Connects to a server that uses `TLS_SERVER_OPTIONS`. */
+export const TLS_CLIENT_OPTIONS: tls.ConnectionOptions = {
+  ciphers: TLS_CIPHERS,
+  maxVersion: "TLSv1.2",
+  pskCallback: () => ({ psk: PRESHARED_KEY, identity: "client" }),
+  checkServerIdentity: () => undefined,
+};
 
 type RouteMode = "handler" | "websocket";
 

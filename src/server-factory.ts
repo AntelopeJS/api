@@ -4,12 +4,13 @@ import type * as net from "node:net";
 import type stream from "node:stream";
 
 import { requestListener, upgradeListener } from "./server";
-import type {
-  HTTPConfig,
-  HTTPSConfig,
-  ServerConfig,
-  ServerProtocol,
-  SocketProtocol,
+import {
+  DEFAULT_KEEP_ALIVE_TIMEOUT_MS,
+  type HTTPConfig,
+  type HTTPSConfig,
+  type ServerConfig,
+  type ServerProtocol,
+  type SocketProtocol,
 } from "./server-config";
 
 /** How long the rest of a body nobody reads any more may take to arrive. */
@@ -176,6 +177,7 @@ function createHTTPServer(config: HTTPConfig): net.Server {
   const server = http.createServer({
     shouldUpgradeCallback: isWebSocketUpgrade,
     ...config,
+    keepAliveTimeout: config.keepAliveTimeout ?? DEFAULT_KEEP_ALIVE_TIMEOUT_MS,
   });
   attachServerListeners(server, "http", "ws");
   return server;
@@ -185,6 +187,7 @@ function createHTTPSServer(config: HTTPSConfig): net.Server {
   const server = https.createServer({
     shouldUpgradeCallback: isWebSocketUpgrade,
     ...config,
+    keepAliveTimeout: config.keepAliveTimeout ?? DEFAULT_KEEP_ALIVE_TIMEOUT_MS,
   });
   attachServerListeners(server, "https", "wss");
   return server;

@@ -1,5 +1,6 @@
 import sinon from "sinon";
 import * as net from "node:net";
+import * as tls from "node:tls";
 import assert from "node:assert";
 import { once } from "node:events";
 import { HandlerPriority } from "@antelopejs/interface-api";
@@ -12,6 +13,7 @@ import {
   listenServers,
   start,
 } from "../index";
+import { TLS_CLIENT_OPTIONS, TLS_SERVER_OPTIONS } from "./connection-fixture";
 import { restoreServersAfterEach, stubRuntime } from "./listen-fixture";
 
 const TEST_HOST = "127.0.0.1";
@@ -19,20 +21,31 @@ const RANDOM_PORT = 0;
 const ROUTE_ID = "accepted-socket-options";
 const ROUTE_PATH = "/accepted-socket-options";
 const REQUEST = `GET ${ROUTE_PATH} HTTP/1.1\r\nHost: ${TEST_HOST}\r\nConnection: close\r\n\r\n`;
+const KEEP_ALIVE_REQUEST = `GET ${ROUTE_PATH} HTTP/1.1\r\nHost: ${TEST_HOST}\r\n\r\n`;
 const KEEP_ALIVE_DELAY_S = 42;
 const HIGH_WATER_MARK = 12345;
 
 type SocketOptions = Pick<
   HTTPConfig,
-  "highWaterMark" | "keepAlive" | "keepAliveInitialDelay" | "noDelay"
+  | "highWaterMark"
+  | "keepAlive"
+  | "keepAliveInitialDelay"
+  | "keepAliveTimeout"
+  | "noDelay"
 >;
 
-async function serveWith(options: SocketOptions): Promise<number> {
+async function serveWith(
+  options: SocketOptions,
+  tlsOptions?: tls.TlsOptions,
+): Promise<number> {
+  const server = { host: TEST_HOST, port: RANDOM_PORT, ...options };
   stubRuntime(false);
   configure({
     autoListen: false,
     servers: [
-      { protocol: "http", host: TEST_HOST, port: RANDOM_PORT, ...options },
+      tlsOptions
+        ? { protocol: "https", ...server, ...tlsOptions }
+        : { protocol: "http", ...server },
     ],
   });
   start();
@@ -90,6 +103,25 @@ async function acceptRequest(port: number) {
   return { noDelay: setNoDelay.args, keepAlive: setKeepAlive.args };
 }
 
+/** Sends one request on `client` and returns the `Keep-Alive` header it gets. */
+async function readKeepAlive(client: net.Socket): Promise<string | undefined> {
+  client.write(KEEP_ALIVE_REQUEST);
+  const response = String(await once(client, "data"));
+  client.destroy();
+  return /^Keep-Alive: (.*)$/m.exec(response)?.[1];
+}
+
+async function readKeepAliveOverHttp(options: SocketOptions) {
+  return readKeepAlive(await connect(await serveWith(options)));
+}
+
+async function readKeepAliveOverHttps(options: SocketOptions) {
+  const port = await serveWith(options, TLS_SERVER_OPTIONS);
+  return readKeepAlive(
+    tls.connect({ host: TEST_HOST, port, ...TLS_CLIENT_OPTIONS }),
+  );
+}
+
 describe("Options of an accepted socket", () => {
   let highWaterMark: number | undefined;
 
@@ -135,5 +167,25 @@ describe("Options of an accepted socket", () => {
 
     assert.deepEqual(keepAlive, [[true, KEEP_ALIVE_DELAY_S]]);
     assert.equal(highWaterMark, HIGH_WATER_MARK);
+  });
+
+  it("keeps an idle connection open for 65 s by default", async () => {
+    assert.equal(await readKeepAliveOverHttp({}), "timeout=65");
+  });
+
+  it("keeps an idle https connection open for 65 s by default", async () => {
+    assert.equal(await readKeepAliveOverHttps({}), "timeout=65");
+  });
+
+  it("applies the configured keepAliveTimeout", async () => {
+    const options = { keepAliveTimeout: 5000 };
+
+    assert.equal(await readKeepAliveOverHttp(options), "timeout=5");
+  });
+
+  it("applies the configured keepAliveTimeout over https", async () => {
+    const options = { keepAliveTimeout: 5000 };
+
+    assert.equal(await readKeepAliveOverHttps(options), "timeout=5");
   });
 });
