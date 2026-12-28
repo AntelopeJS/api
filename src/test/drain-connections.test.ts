@@ -16,6 +16,8 @@ import {
   SLOW_RESPONSE_MS,
   SUCCESS_STATUS,
   TEST_HOST,
+  TLS_CLIENT_OPTIONS,
+  TLS_SERVER_OPTIONS,
   delay,
   holdTimeouts,
   register,
@@ -48,8 +50,6 @@ const PROMPT_REQUEST = `GET ${PROMPT_PATH} HTTP/1.1\r\nHost: ${TEST_HOST}\r\n\r\
 const HALF_OF_REQUEST = PROMPT_REQUEST.length / 2;
 const OK_STATUS_LINE = /^HTTP\/1\.1 200 OK/;
 const SETTLE_MS = 50;
-const PRESHARED_KEY = Buffer.from("drain-connections");
-const TLS_CIPHERS = "PSK-AES128-GCM-SHA256";
 
 /**
  * Registers a route that answers after `durationMs` unless the module it
@@ -113,23 +113,14 @@ async function connect(port: number): Promise<net.Socket> {
 
 /** Runs a TLS handshake over `transport` and sends nothing after it. */
 async function secure(transport: Duplex): Promise<tls.TLSSocket> {
-  const socket = tls.connect({
-    socket: transport,
-    ciphers: TLS_CIPHERS,
-    maxVersion: "TLSv1.2",
-    pskCallback: () => ({ psk: PRESHARED_KEY, identity: "client" }),
-    checkServerIdentity: () => undefined,
-  });
+  const socket = tls.connect({ socket: transport, ...TLS_CLIENT_OPTIONS });
   await once(socket, "secureConnect");
   await delay(SETTLE_MS);
   return socket;
 }
 
 function serveTls(port: number): Promise<void> {
-  return serve(port, LONG_GRACE_PERIOD_MS, {
-    ciphers: TLS_CIPHERS,
-    pskCallback: () => PRESHARED_KEY,
-  });
+  return serve(port, LONG_GRACE_PERIOD_MS, TLS_SERVER_OPTIONS);
 }
 
 /**

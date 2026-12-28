@@ -52,6 +52,8 @@ export const DEFAULT_HTTP_PORT = 80;
 export const DEFAULT_SHUTDOWN_GRACE_PERIOD_MS = 1000;
 /** How long the core waits for `drain` before it stops the modules. */
 export const DEFAULT_DRAIN_GRACE_PERIOD_MS = 5000;
+/** Outlasts the 60 s that common proxies keep an idle connection. */
+export const DEFAULT_KEEP_ALIVE_TIMEOUT_MS = 65_000;
 const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
 export const RANDOM_PORT = 0;
 
