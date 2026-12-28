@@ -19,6 +19,7 @@ const FALSE_ORIGIN = "false";
 const CREDENTIALS_ENABLED_VALUE = "true";
 const NO_BODY_LENGTH = "0";
 const DEFAULT_CREDENTIALS = true;
+const DEFAULT_MAX_AGE_SECONDS = 600;
 const LOOPBACK_PROTOCOLS = ["http:", "https:"];
 const LOOPBACK_HOSTNAMES = ["localhost", "127.0.0.1", "::1", "[::1]"];
 const DEV_FALLBACK_CORS_CONFIG: CorsConfig = {};
@@ -189,10 +190,10 @@ function addPreflightHeaders(
     resolveAllowedHeaders(cors, requestContext),
   );
 
-  if (cors.maxAge !== undefined) {
-    response.addHeader("Access-Control-Max-Age", String(cors.maxAge));
-  }
-
+  response.addHeader(
+    "Access-Control-Max-Age",
+    String(cors.maxAge ?? DEFAULT_MAX_AGE_SECONDS),
+  );
   response.addHeader("Content-Length", NO_BODY_LENGTH);
 }
 
