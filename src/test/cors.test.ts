@@ -210,12 +210,20 @@ describe("CORS", () => {
     assert.equal(headers.Vary, "Origin");
   });
 
-  it("omits the max-age header when it is not configured", () => {
+  it("lets a browser cache a preflight for 600 seconds by default", () => {
     setCorsConfig({ allowedOrigins: ALLOWED_ORIGIN });
 
     const headers = preflightHeaders({ origin: ALLOWED_ORIGIN });
 
-    assert.equal(headers["Access-Control-Max-Age"], undefined);
+    assert.equal(headers["Access-Control-Max-Age"], "600");
+  });
+
+  it("sends a configured max-age of 0 instead of the default", () => {
+    setCorsConfig({ allowedOrigins: ALLOWED_ORIGIN, maxAge: 0 });
+
+    const headers = preflightHeaders({ origin: ALLOWED_ORIGIN });
+
+    assert.equal(headers["Access-Control-Max-Age"], "0");
   });
 });
 
