@@ -24,7 +24,8 @@
     "antelope-openapi": "dist/openapi/cli.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/test"
   ],
   "main": "dist/index.js",
   "publishConfig": {
