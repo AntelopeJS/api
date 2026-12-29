@@ -10,11 +10,10 @@ import {
 } from "@antelopejs/interface-api";
 
 import { requestListener } from "../server";
-import { isAddressInfo } from "../port-binding";
 import { routesProxy } from "../implementations/api";
 import type { HttpRequestDiagnostics } from "../diagnostics";
+import { close, listen, TEST_HOST } from "./http-fixture";
 
-const TEST_HOST = "127.0.0.1";
 const FAILURE = new Error("handler failed");
 const REFUSAL = new HTTPResult(403, "Forbidden");
 const ORDER_ID = "http-diagnostics-order";
@@ -86,12 +85,8 @@ describe("HTTP request diagnostics channel", () => {
   let origin: string;
 
   before(async () => {
-    await new Promise<void>((resolve) => {
-      server.listen(0, TEST_HOST, resolve);
-    });
-    const address = server.address();
-    assert(isAddressInfo(address));
-    origin = `http://${TEST_HOST}:${address.port}`;
+    const port = await listen(server);
+    origin = `http://${TEST_HOST}:${port}`;
     const { order, broken, refused } = ShopController.prototype;
     register(ORDER_ID, "/diagnostics/orders/:id", order);
     register(BROKEN_ID, "/diagnostics/broken", broken);
@@ -111,7 +106,7 @@ describe("HTTP request diagnostics channel", () => {
     routesProxy.unregister(ORDER_ID);
     routesProxy.unregister(BROKEN_ID);
     routesProxy.unregister(REFUSED_ID);
-    await new Promise((resolve) => server.close(resolve));
+    await close(server);
   });
 
   async function statusOf(path: string, method = "GET"): Promise<number> {

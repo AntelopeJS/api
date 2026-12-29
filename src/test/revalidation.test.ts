@@ -6,13 +6,11 @@ import { HTTPResult } from "@antelopejs/interface-api";
 import {
   type RouteCallback,
   registerHandler,
-  requestListener,
   unregisterHandler,
 } from "../server";
-import { isAddressInfo } from "../port-binding";
 import { configure, getConfig } from "../module-config";
+import { close, startHttpServer, TEST_HOST } from "./http-fixture";
 
-const HOST = "127.0.0.1";
 const PATH = "/revalidation";
 const GZIP = { "accept-encoding": "gzip" };
 const ROWS = Array.from({ length: 200 }, (_, id) => ({ id, name: "Réglé" }));
@@ -43,7 +41,7 @@ function request(
   method = "GET",
 ): Promise<Answer> {
   return new Promise((resolve, reject) => {
-    const options = { host: HOST, port, path: PATH, method, headers };
+    const options = { host: TEST_HOST, port, path: PATH, method, headers };
     const req = http.request(options, (res) => {
       const chunks: Buffer[] = [];
       res.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -243,20 +241,14 @@ function untaggedCases(): void {
 
 describe("Revalidation", () => {
   before(async () => {
-    server = http.createServer(
-      (req, res) => void requestListener(req, res, "http"),
-    );
-    await new Promise<void>((resolve) => server.listen(0, HOST, resolve));
-    const address = server.address();
-    assert.ok(isAddressInfo(address));
-    port = address.port;
+    ({ server, port } = await startHttpServer());
   });
 
   afterEach(() => {
     routeIds.splice(0).forEach(unregisterHandler);
   });
 
-  after(() => new Promise((resolve) => server.close(resolve)));
+  after(() => close(server));
 
   revalidatedCases();
   untaggedCases();

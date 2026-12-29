@@ -1,11 +1,10 @@
 import assert from "node:assert";
-import { createServer, type Server } from "node:http";
-import { HandlerPriority } from "@antelopejs/interface-api";
+import type { Server } from "node:http";
 import { Events } from "@antelopejs/interface-core/modules";
 
 import { configure, getConfig } from "../index";
-import { registerHandler, requestListener, unregisterHandler } from "../server";
-import { isAddressInfo } from "../port-binding";
+import { registerHandler, unregisterHandler } from "../server";
+import { close, startHttpServer } from "./http-fixture";
 
 const ALLOWED_ORIGIN = "https://app.example.com";
 const HANDLER_ID = "startup-gate-handler";
@@ -23,22 +22,13 @@ describe("Startup gate", () => {
 
   before(async () => {
     originalConfig = getConfig();
-    server = createServer((req, res) => void requestListener(req, res, "http"));
-    await new Promise<void>((resolve) =>
-      server.listen(0, "127.0.0.1", resolve),
-    );
-    const address = server.address();
-    if (!isAddressInfo(address)) {
-      throw new Error("Test server did not expose a TCP address");
-    }
-    baseUrl = `http://127.0.0.1:${address.port}`;
+    ({ server, baseUrl } = await startHttpServer());
     registerHandler(
       HANDLER_ID,
       {
         mode: "handler",
         method: "GET",
         location: "/gated",
-        priority: HandlerPriority.NORMAL,
       },
       () => {
         handlerCalls += 1;
@@ -56,7 +46,7 @@ describe("Startup gate", () => {
     unregisterHandler(HANDLER_ID);
     configure(originalConfig);
     announceStarted();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await close(server);
   });
 
   it("answers 503 with Retry-After and runs nothing until modules started", async () => {

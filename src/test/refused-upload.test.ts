@@ -16,9 +16,8 @@ import {
   type RouteCallback,
   unregisterHandler,
 } from "../server";
-import { isAddressInfo } from "../port-binding";
+import { close, listen, TEST_HOST } from "./http-fixture";
 
-const TEST_HOST = "127.0.0.1";
 const UPLOAD_LIMIT = 1024;
 const CHUNK = "x".repeat(16 * 1024);
 const CHUNKS = 16;
@@ -112,11 +111,7 @@ describe("The connection of an upload no handler reads to its end", () => {
       );
     }
     server = createConfiguredServer({ protocol: "http" });
-    server.listen(0, TEST_HOST);
-    await once(server, "listening");
-    const address = server.address();
-    assert.ok(isAddressInfo(address));
-    port = address.port;
+    port = await listen(server);
   });
 
   beforeEach(() => {
@@ -127,7 +122,7 @@ describe("The connection of an upload no handler reads to its end", () => {
 
   after(async () => {
     Object.keys(routes).forEach(unregisterHandler);
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await close(server);
   });
 
   it("answers the next request once the refused upload has arrived", async () => {

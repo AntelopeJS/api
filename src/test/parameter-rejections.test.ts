@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import { createServer, type Server } from "node:http";
+import type { Server } from "node:http";
 import { GetMetadata } from "@antelopejs/interface-core";
 import {
   type ComputedParameter,
@@ -10,36 +10,14 @@ import {
   type RouteHandler,
 } from "@antelopejs/interface-api";
 
-import { requestListener } from "../server";
 import { routesProxy } from "../implementations/api";
-import { isAddressInfo } from "../port-binding";
+import { close, startHttpServer, TEST_HOST } from "./http-fixture";
 
-const TEST_HOST = "127.0.0.1";
 const OVERSIZED_BODY = JSON.stringify("x".repeat(DEFAULT_REQUEST_BODY_LIMIT));
 
 const routeIds: string[] = [];
 let server: Server;
 let port: number;
-
-function listen(target: Server): Promise<number> {
-  return new Promise((resolve, reject) => {
-    target.once("error", reject);
-    target.listen(0, TEST_HOST, () => {
-      const address = target.address();
-      if (!isAddressInfo(address)) {
-        reject(new Error("Test server did not bind a TCP port"));
-        return;
-      }
-      resolve(address.port);
-    });
-  });
-}
-
-function close(target: Server): Promise<void> {
-  return new Promise((resolve, reject) => {
-    target.close((error) => (error ? reject(error) : resolve()));
-  });
-}
 
 function jsonBodyParameter(): ComputedParameter {
   class Controller extends ControllerBase("") {
@@ -110,10 +88,7 @@ async function postOversized(location: string, laterCalls: string[]) {
 
 describe("Parameter rejections", () => {
   before(async () => {
-    server = createServer((request, response) => {
-      void requestListener(request, response, "http");
-    });
-    port = await listen(server);
+    ({ server, port } = await startHttpServer());
   });
 
   after(async () => {

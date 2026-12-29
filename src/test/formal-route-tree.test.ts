@@ -34,11 +34,6 @@ async function isolatedRouteTable(): Promise<RouteTable> {
     delete cache[file];
   }
   const fresh = await import("../route-table");
-  for (const file of Object.keys(cache)) {
-    if (ROUTE_TREE_FILES.test(file)) {
-      delete cache[file];
-    }
-  }
   for (const [file, module] of shared) {
     cache[file] = module;
   }
@@ -91,15 +86,7 @@ const METHODS = [
   "hasOwnProperty",
 ];
 
-const FORBIDDEN = new Set([
-  "%",
-  "/",
-  ":",
-  "\n",
-  "\r",
-  String.fromCharCode(0x2028),
-  String.fromCharCode(0x2029),
-]);
+const SEGMENT_TEXT = /^[^%/:\n\r\u2028\u2029]+$/;
 
 interface RouteSpec {
   readonly mode: Mode;
@@ -123,9 +110,7 @@ interface Scenario {
 
 /** Any text a URL path segment can hold: no `/`, no `%` (the table receives segments in their canonical spelling), no `:` (which makes a segment dynamic) and no line terminator (which `.` of a dynamic segment does not match). */
 function isSegmentText(text: string): boolean {
-  return (
-    text !== "" && Array.from(FORBIDDEN).every((char) => !text.includes(char))
-  );
+  return SEGMENT_TEXT.test(text);
 }
 
 function location(segments: readonly Segment[]): string {
@@ -208,10 +193,7 @@ function scenarioArbitrary(): fc.Arbitrary<Scenario> {
         fc.record({
           routes: fc.constant(routes),
           probes: fc.array(probeSpecOf(words), { minLength: 1, maxLength: 12 }),
-          removed: fc.shuffledSubarray(
-            routes.map((_, index) => index),
-            { minLength: 0 },
-          ),
+          removed: fc.shuffledSubarray(routes.map((_, index) => index)),
         }),
       ),
   );
@@ -273,14 +255,7 @@ function probe(
   }
   const actual = table
     .getMultiHandlers(probeSpec.methods, [...path], mode)
-    .map((result) => {
-      const id = idOf.get(result.handler);
-      assert.ok(
-        id !== undefined,
-        "the lookup answered a handler never registered",
-      );
-      return { id, parameters: parametersOf(result.parameters) };
-    });
+    .map((result) => resultToMatch(result, idOf));
   const wanted = reference.collect(mode, probeSpec.methods, path);
   assert.deepStrictEqual(
     actual,

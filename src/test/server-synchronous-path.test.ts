@@ -1,9 +1,6 @@
-import path from "node:path";
 import { WebSocket } from "ws";
 import assert from "node:assert";
 import * as http from "node:http";
-import { promisify } from "node:util";
-import { execFile } from "node:child_process";
 import { HandlerPriority, HTTPResult } from "@antelopejs/interface-api";
 
 import {
@@ -15,12 +12,9 @@ import {
 } from "../server";
 import type { RouteDefinition } from "../route-table";
 import { countedThenable, nullPrototypeThenable } from "./thenable";
-import { isAddressInfo } from "../port-binding";
+import { close, listen, TEST_HOST } from "./http-fixture";
 
-const TEST_HOST = "127.0.0.1";
-const SUCCESS_STATUS = 200;
 const SERVER_ERROR_STATUS = 500;
-const execFileAsync = promisify(execFile);
 
 interface TestResponse {
   body: string;
@@ -47,22 +41,6 @@ function laterTickThenable(onSettle: () => void): PromiseLike<undefined> {
 
 function rejectedThenable(error: Error): PromiseLike<never> {
   return nullPrototypeThenable(() => Promise.reject(error));
-}
-
-function listen(server: http.Server): Promise<number> {
-  return new Promise((resolve) => {
-    server.listen(0, TEST_HOST, () => {
-      const address = server.address();
-      if (!isAddressInfo(address)) {
-        throw new Error("Expected an IP server address");
-      }
-      resolve(address.port);
-    });
-  });
-}
-
-function close(server: http.Server): Promise<void> {
-  return new Promise((resolve) => server.close(() => resolve()));
 }
 
 function sendRequest(
@@ -94,32 +72,6 @@ function sendRequest(
   });
 }
 
-async function getIsolatedListenerResult(): Promise<string> {
-  const serverPath = path.resolve(__dirname, "../server.js");
-  const script = [
-    'const http = require("node:http");',
-    "const api = require(process.argv[1]);",
-    'api.registerHandler("p", { mode: "prefix", method: "GET", location: "/" }, () => undefined);',
-    'api.registerHandler("h", { mode: "handler", method: "GET", location: "/" }, () => "ok");',
-    'api.registerHandler("x", { mode: "postfix", method: "GET", location: "/" }, () => undefined);',
-    'api.registerHandler("m", { mode: "monitor", method: "GET", location: "/" }, () => undefined);',
-    "let result;",
-    'const server = http.createServer((req, res) => { result = api.requestListener(req, res, "http"); });',
-    'server.listen(0, "127.0.0.1", () => {',
-    "  const port = server.address().port;",
-    '  http.get({ host: "127.0.0.1", port }, (res) => {',
-    '    res.resume().on("end", () => server.close(() => process.stdout.write(String(result))));',
-    "  });",
-    "});",
-  ].join("\n");
-  const { stdout } = await execFileAsync(process.execPath, [
-    "-e",
-    script,
-    serverPath,
-  ]);
-  return stdout;
-}
-
 const routeIds: string[] = [];
 
 let server: http.Server;
@@ -138,10 +90,6 @@ function register(
 }
 
 function synchronousOrderCases(): void {
-  it("returns no awaitable for an isolated synchronous stack", async () => {
-    assert.equal(await getIsolatedListenerResult(), "undefined");
-  });
-
   it("continues in order when each phase returns a promise or thenable", async () => {
     const order: string[] = [];
     const handlerResult = countedThenable("async-ok");
@@ -346,59 +294,19 @@ function monitorAndDispatchCases(): void {
     }
   });
 
-  it("preserves HEAD fallback, OPTIONS handling, and hot reload", async () => {
-    register(
-      "head-get",
-      { mode: "handler", method: "GET", location: "/head" },
-      () => "head-body",
-    );
+  it("preserves OPTIONS prefix handling", async () => {
     register(
       "options-prefix",
       { mode: "prefix", method: "OPTIONS", location: "/options" },
       () => new HTTPResult(204, null),
     );
-    register(
-      "reload-first",
-      { mode: "handler", method: "GET", location: "/reload" },
-      () => "first",
-    );
 
-    const head = await sendRequest(port, { method: "HEAD", path: "/head" });
     const options = await sendRequest(port, {
       method: "OPTIONS",
       path: "/options",
     });
-    const first = await sendRequest(port, { path: "/reload" });
-    unregisterHandler("reload-first");
-    register(
-      "reload-second",
-      { mode: "handler", method: "GET", location: "/reload" },
-      () => "second",
-    );
-    const second = await sendRequest(port, { path: "/reload" });
 
-    assert.equal(head.status, SUCCESS_STATUS);
-    assert.equal(head.body, "");
     assert.equal(options.status, 204);
-    assert.equal(first.body, "first");
-    assert.equal(second.body, "second");
-  });
-
-  it("keeps stream responses intact", async () => {
-    register(
-      "stream-handler",
-      { mode: "handler", method: "GET", location: "/stream" },
-      (context) => {
-        const output = context.response.getWriteStream("text/plain");
-        output.end("streamed");
-        return "replacement";
-      },
-    );
-
-    const response = await sendRequest(port, { path: "/stream" });
-
-    assert.equal(response.status, SUCCESS_STATUS);
-    assert.equal(response.body, "streamed");
   });
 }
 

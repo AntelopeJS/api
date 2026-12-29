@@ -22,7 +22,6 @@ interface Node {
 
 interface Placement {
   readonly mode: Mode;
-  readonly method: string;
   readonly node: Node;
 }
 
@@ -100,7 +99,7 @@ export class ReferenceRouter {
             : child(node.rests, segment.name);
     }
     node.handlers.push(id);
-    this.placements.set(id, { mode, method: methodName, node });
+    this.placements.set(id, { mode, node });
   }
 
   unregister(id: string): void {

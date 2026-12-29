@@ -6,26 +6,11 @@ import { Events } from "@antelopejs/interface-core/modules";
 import { registerHandler, unregisterHandler, upgradeListener } from "../server";
 import { isDevMode, setDevMode } from "../dev-mode";
 import { configure, getConfig, setCorsConfig } from "../index";
-import { isAddressInfo } from "../port-binding";
+import { close, listen, TEST_HOST } from "./http-fixture";
 
-const TEST_HOST = "127.0.0.1";
 const SOCKET_PATH = "/origin-form/socket";
 const HANDLER_ID = "origin-form-handler";
 const OTHER_ORIGIN = "https://other.example";
-
-function listen(server: Server): Promise<number> {
-  return new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, TEST_HOST, () => {
-      const address = server.address();
-      if (!isAddressInfo(address)) {
-        reject(new Error("Test server did not bind a TCP port"));
-        return;
-      }
-      resolve(address.port);
-    });
-  });
-}
 
 /** The status line of an upgrade sent with a raw request target and origin. */
 function upgradeStatus(
@@ -88,7 +73,7 @@ describe("WebSocket upgrade origin-form target", () => {
     configure(originalConfig);
     setDevMode(originalDevMode);
     server.closeAllConnections();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await close(server);
   });
 
   it("refuses an unlisted origin and does not let a // target adopt it", async () => {

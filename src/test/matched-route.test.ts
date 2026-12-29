@@ -8,7 +8,6 @@ import {
   type RouteHandler,
 } from "@antelopejs/interface-api";
 
-import { isAddressInfo } from "../port-binding";
 import { routesProxy } from "../implementations/api";
 import {
   registerHandler,
@@ -16,8 +15,8 @@ import {
   unregisterHandler,
   upgradeListener,
 } from "../server";
+import { listen, TEST_HOST } from "./http-fixture";
 
-const TEST_HOST = "127.0.0.1";
 const BASE = "/matched-route";
 const PREFIX_ID = "matched-route-prefix";
 const MONITOR_ID = "matched-route-monitor";
@@ -32,20 +31,6 @@ let reading: Reading = {};
 let onMonitor: () => void = () => {};
 let server: Server;
 let port: number;
-
-function listen(target: Server): Promise<number> {
-  return new Promise((resolve, reject) => {
-    target.once("error", reject);
-    target.listen(0, TEST_HOST, () => {
-      const address = target.address();
-      if (!isAddressInfo(address)) {
-        reject(new Error("Test server did not bind a TCP port"));
-        return;
-      }
-      resolve(address.port);
-    });
-  });
-}
 
 function register(
   id: string,

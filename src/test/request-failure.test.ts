@@ -1,8 +1,7 @@
 import assert from "node:assert";
-import type * as http from "node:http";
 import * as net from "node:net";
 import sinon from "sinon";
-import { HandlerPriority, HTTPResult } from "@antelopejs/interface-api";
+import { HTTPResult } from "@antelopejs/interface-api";
 import { Events } from "@antelopejs/interface-core/modules";
 import { Logging } from "@antelopejs/interface-core/logging";
 
@@ -12,27 +11,10 @@ import {
   unregisterHandler,
 } from "../server";
 import { createConfiguredServer } from "../server-factory";
-import { isAddressInfo } from "../port-binding";
+import { close, listen, TEST_HOST } from "./http-fixture";
 
-const TEST_HOST = "127.0.0.1";
 const UNSENDABLE_LOCATION = "/next\u2028page";
-const ROUTES: Array<
-  [string, http.RequestOptions["method"], string, RouteCallback]
-> = [];
-
-function listen(server: net.Server): Promise<number> {
-  return new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, TEST_HOST, () => {
-      const address = server.address();
-      if (!isAddressInfo(address)) {
-        reject(new Error("Test server did not bind a TCP port"));
-        return;
-      }
-      resolve(address.port);
-    });
-  });
-}
+const ROUTE_IDS: string[] = [];
 
 /** Sends `head` as the raw request head and reads until the server closes. */
 function exchange(port: number, head: string[]): Promise<string> {
@@ -56,38 +38,14 @@ const UPGRADE_HEAD = [
   "Sec-WebSocket-Version: 13",
 ];
 
-/** Reads a streamed answer: the body received and whether it ended normally. */
-function readStream(port: number, path: string): Promise<[string, boolean]> {
-  return new Promise((resolve, reject) => {
-    const socket = net.connect(port, TEST_HOST);
-    let answer = "";
-    socket.setEncoding("latin1");
-    socket.on("data", (chunk: string) => {
-      answer += chunk;
-    });
-    socket.on("close", () =>
-      resolve([
-        answer.split("\r\n\r\n")[1] ?? "",
-        answer.endsWith("0\r\n\r\n"),
-      ]),
-    );
-    socket.on("error", reject);
-    socket.write(`GET ${path} HTTP/1.1\r\nHost: ${TEST_HOST}\r\n\r\n`);
-  });
-}
-
 function register(
   id: string,
   mode: "handler" | "prefix" | "websocket",
   location: string,
   callback: RouteCallback,
 ): void {
-  registerHandler(
-    id,
-    { mode, method: "GET", location, priority: HandlerPriority.NORMAL },
-    callback,
-  );
-  ROUTES.push([id, "GET", location, callback]);
+  registerHandler(id, { mode, method: "GET", location }, callback);
+  ROUTE_IDS.push(id);
 }
 
 function unsendable(status: number): HTTPResult {
@@ -168,10 +126,10 @@ describe("Requests the server cannot answer as asked", () => {
 
   after(async () => {
     process.off("unhandledRejection", record);
-    for (const [id] of ROUTES) {
+    for (const id of ROUTE_IDS) {
       unregisterHandler(id);
     }
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await close(server);
   });
 
   it("answers 400 to a Host header that forms no URL", async () => {
@@ -238,19 +196,25 @@ describe("Requests the server cannot answer as asked", () => {
   });
 
   it("closes the connection when a stream body fails after its headers", async () => {
-    const [body, ended] = await readStream(port, "/failure/stream");
+    const answer = await exchange(port, [
+      "GET /failure/stream HTTP/1.1",
+      `Host: ${TEST_HOST}`,
+    ]);
 
-    assert.match(body, /partial/);
-    assert.equal(ended, false);
+    assert.match(answer.split("\r\n\r\n")[1] ?? "", /partial/);
+    assert.equal(answer.endsWith("0\r\n\r\n"), false);
     assert.equal(logged.callCount, 1);
   });
 
   it("closes the connection when a stream body is destroyed before its end", async () => {
     for (const path of ["/failure/cut", "/failure/cut-early"]) {
       logged.resetHistory();
-      const [, ended] = await readStream(port, path);
+      const answer = await exchange(port, [
+        `GET ${path} HTTP/1.1`,
+        `Host: ${TEST_HOST}`,
+      ]);
 
-      assert.equal(ended, false, path);
+      assert.equal(answer.endsWith("0\r\n\r\n"), false, path);
       assert.equal(logged.callCount, 1, path);
     }
   });

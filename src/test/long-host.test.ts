@@ -3,11 +3,10 @@ import { once } from "node:events";
 import * as net from "node:net";
 import { Events } from "@antelopejs/interface-core/modules";
 
-import { isAddressInfo } from "../port-binding";
 import { registerHandler, unregisterHandler } from "../server";
 import { createConfiguredServer } from "../server-factory";
+import { close, listen, TEST_HOST } from "./http-fixture";
 
-const TEST_HOST = "127.0.0.1";
 const HTTP_PATH = "/long-host/http";
 const SOCKET_PATH = "/long-host/socket";
 const LABEL = "a".repeat(63);
@@ -57,17 +56,13 @@ describe("A request that names a long host", () => {
       ({ connection }) => connection?.terminate(),
     );
     server = createConfiguredServer({ protocol: "http" });
-    server.listen(0, TEST_HOST);
-    await once(server, "listening");
-    const address = server.address();
-    assert.ok(isAddressInfo(address));
-    port = address.port;
+    port = await listen(server);
   });
 
   after(async () => {
     unregisterHandler(HTTP_PATH);
     unregisterHandler(SOCKET_PATH);
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await close(server);
   });
 
   for (const { kind, path, head, accepted } of [

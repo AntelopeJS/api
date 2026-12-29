@@ -15,9 +15,8 @@ import {
 import { requestListener } from "../server";
 import { routesProxy } from "../implementations/api";
 import { countedThenable } from "./thenable";
-import { isAddressInfo } from "../port-binding";
+import { close, listen, TEST_HOST } from "./http-fixture";
 
-const TEST_HOST = "127.0.0.1";
 const TEST_ORIGIN = `http://${TEST_HOST}`;
 const SYMBOL_PROPERTY = Symbol("computed-property");
 
@@ -63,24 +62,6 @@ function createHandler(
     properties,
     controller: Controller,
   };
-}
-
-function listen(server: Server): Promise<number> {
-  return new Promise((resolve) => {
-    server.listen(0, TEST_HOST, () => {
-      const address = server.address();
-      if (!isAddressInfo(address)) {
-        throw new Error("Unable to resolve test server port");
-      }
-      resolve(address.port);
-    });
-  });
-}
-
-function close(server: Server): Promise<void> {
-  return new Promise((resolve, reject) => {
-    server.close((error) => (error ? reject(error) : resolve()));
-  });
 }
 
 async function get(

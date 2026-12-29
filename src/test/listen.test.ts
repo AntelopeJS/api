@@ -1,5 +1,5 @@
 import sinon from "sinon";
-import * as net from "node:net";
+import type * as net from "node:net";
 import assert from "node:assert";
 
 import {
@@ -10,10 +10,15 @@ import {
   start,
   stop,
 } from "../index";
-import { restoreServersAfterEach, stubRuntime } from "./listen-fixture";
+import {
+  closeServer,
+  occupyPort,
+  restoreServersAfterEach,
+  stubRuntime,
+  TEST_HOST,
+} from "./listen-fixture";
 
 const PORT_IN_USE = { code: "EADDRINUSE" };
-const TEST_HOST = "127.0.0.1";
 const FALLBACK_BASE_PORT = 25040;
 const EXPLICIT_FALSE_PORT = 25060;
 const STRICT_FREE_PORT = 25070;
@@ -27,20 +32,6 @@ const STOPPED_EARLY_PORT = 25180;
 const STARTED_TWICE_PORT = 25190;
 const LAST_PORT = 65535;
 const RANDOM_PORT = 0;
-
-function occupyPort(port: number): Promise<net.Server> {
-  return new Promise((resolve, reject) => {
-    const blocker = net.createServer();
-    blocker.once("error", reject);
-    blocker.listen(port, TEST_HOST, () => resolve(blocker));
-  });
-}
-
-function closeServer(server: net.Server): Promise<void> {
-  return new Promise((resolve) => {
-    server.close(() => resolve());
-  });
-}
 
 function configureSingleServer(port: number, strictPort?: boolean): void {
   configure({

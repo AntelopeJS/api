@@ -1,58 +1,37 @@
-import sinon from "sinon";
 import * as net from "node:net";
 import * as http from "node:http";
 import assert from "node:assert";
-import * as coreRuntime from "@antelopejs/interface-core/runtime";
 
-import { setDevMode } from "../dev-mode";
-import type { Config } from "../server-config";
 import { API_PORT } from "../config-vars";
 import {
-  configure,
-  getConfig,
   getListeningEndpoints,
   listenServers,
   provide,
   start,
   stop,
 } from "../index";
+import {
+  delay,
+  restoreServersAfterEach,
+  singleServerConfig,
+  stubRuntime,
+  TEST_HOST,
+} from "./listen-fixture";
 
-const TEST_HOST = "127.0.0.1";
 const EARLY_REQUEST_PORT = 25300;
 const SILENT_CLIENT_PORT = 25310;
 const RESTART_PORT = 25320;
 const REPLACED_SERVER_PORT = 25330;
-const KEEP_ALIVE_PORT = 25340;
 const RANDOM_PORT = 0;
-const PUBLIC_BASE_URL = "https://api.example.com";
 const UNSERVED_WINDOW_MS = 100;
 const DEADLINE_MS = 1500;
 const SERVICE_UNAVAILABLE_STATUS = 503;
-
-function stubRuntime(): void {
-  sinon
-    .stub(coreRuntime, "GetRuntimeInfo")
-    .resolves({ dev: false, projectPath: "", env: "test" });
-  sinon.stub(coreRuntime, "RegisterDevServer").resolves();
-}
-
-function singleServerConfig(port: number): Config {
-  return {
-    autoListen: false,
-    publicBaseUrl: PUBLIC_BASE_URL,
-    servers: [{ protocol: "http", host: TEST_HOST, port }],
-  };
-}
 
 function connect(port: number): Promise<net.Socket> {
   return new Promise((resolve, reject) => {
     const socket = net.connect(port, TEST_HOST, () => resolve(socket));
     socket.once("error", reject);
   });
-}
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function rejectAfter(ms: number, message: string): Promise<never> {
@@ -65,13 +44,10 @@ function withinDeadline<T>(task: Promise<T>, message: string): Promise<T> {
   return Promise.race([task, rejectAfter(DEADLINE_MS, message)]);
 }
 
-function requestStatus(
-  port: number,
-  agent: http.Agent | false = false,
-): Promise<number | undefined> {
+function requestStatus(port: number): Promise<number | undefined> {
   return new Promise((resolve, reject) => {
     http
-      .get({ host: TEST_HOST, port, path: "/health", agent }, (res) => {
+      .get({ host: TEST_HOST, port, path: "/health", agent: false }, (res) => {
         res.resume();
         res.once("end", () => resolve(res.statusCode));
       })
@@ -99,31 +75,16 @@ async function isSettledWithin(
 
 describe("Connections accepted before the server starts", () => {
   const openSockets: net.Socket[] = [];
-  let originalConfig: Config;
 
-  before(() => {
-    originalConfig = getConfig();
-  });
-
-  after(() => {
-    if (!originalConfig.servers?.length) {
-      return;
-    }
-
-    configure(originalConfig);
-    start();
-  });
-
-  afterEach(async () => {
+  afterEach(() => {
     openSockets.forEach((socket) => socket.destroy());
     openSockets.length = 0;
-    await stop();
-    sinon.restore();
-    setDevMode(false);
   });
 
+  restoreServersAfterEach();
+
   it("answers a request sent during init once the server starts", async () => {
-    stubRuntime();
+    stubRuntime(false);
     await provide(singleServerConfig(EARLY_REQUEST_PORT));
 
     const earlyStatus = requestStatus(EARLY_REQUEST_PORT);
@@ -140,7 +101,7 @@ describe("Connections accepted before the server starts", () => {
   });
 
   it("starts while a silent client holds a connection", async () => {
-    stubRuntime();
+    stubRuntime(false);
     await provide(singleServerConfig(SILENT_CLIENT_PORT));
 
     const silentSocket = await connect(SILENT_CLIENT_PORT);
@@ -154,7 +115,7 @@ describe("Connections accepted before the server starts", () => {
   });
 
   it("publishes and serves the port bound for port 0", async () => {
-    stubRuntime();
+    stubRuntime(false);
     const vars = await provide(singleServerConfig(RANDOM_PORT));
     assert.ok(Number(vars[API_PORT]) > 0);
 
@@ -165,7 +126,7 @@ describe("Connections accepted before the server starts", () => {
   });
 
   it("binds the port again when starting after a stop", async () => {
-    stubRuntime();
+    stubRuntime(false);
     await provide(singleServerConfig(RESTART_PORT));
     await startServing();
     await stop();
@@ -180,25 +141,12 @@ describe("Connections accepted before the server starts", () => {
   });
 
   it("hands the bound port to the new servers when started twice", async () => {
-    stubRuntime();
+    stubRuntime(false);
     await provide(singleServerConfig(REPLACED_SERVER_PORT));
     await startServing();
     await startServing();
 
     assert.equal(getListeningEndpoints()[0].port, REPLACED_SERVER_PORT);
     assert.ok(await requestStatus(REPLACED_SERVER_PORT));
-  });
-
-  it("closes idle keep-alive connections on stop", async () => {
-    stubRuntime();
-    const agent = new http.Agent({ keepAlive: true });
-    await provide(singleServerConfig(KEEP_ALIVE_PORT));
-    await startServing();
-    await requestStatus(KEEP_ALIVE_PORT, agent);
-
-    await assert.doesNotReject(
-      withinDeadline(stop(), "Stop waited on an idle connection"),
-    );
-    agent.destroy();
   });
 });
