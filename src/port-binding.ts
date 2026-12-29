@@ -13,12 +13,6 @@ const MAX_PORT_FALLBACK_OFFSET = 20;
 const STRICT_PORT_FALLBACK_HINT =
   "Set strictPort: true in the server config to fail instead of falling back.";
 
-export function isPortInUseError(
-  error: NodeJS.ErrnoException | undefined,
-): boolean {
-  return error?.code === "EADDRINUSE";
-}
-
 export function isAddressInfo(
   address: ReturnType<net.Server["address"]>,
 ): address is net.AddressInfo {

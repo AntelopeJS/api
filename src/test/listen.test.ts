@@ -1,7 +1,12 @@
 import sinon from "sinon";
+import * as http from "node:http";
+import * as https from "node:https";
 import type * as net from "node:net";
 import assert from "node:assert";
 
+import { isDevMode, resolveDevMode } from "../dev-mode";
+import { createConfiguredServer } from "../server-factory";
+import type { HTTPConfig, HTTPSConfig } from "../server-config";
 import {
   configure,
   getConfig,
@@ -197,6 +202,25 @@ function portSelectionCases(): void {
 
     const [endpoint] = getListeningEndpoints();
     assert.ok(endpoint.port > 0 && endpoint.port < LAST_PORT);
+  });
+
+  it("caches the runtime dev flag from GetRuntimeInfo", async () => {
+    stubRuntime(true);
+    await resolveDevMode();
+    assert.equal(isDevMode(), true);
+
+    sinon.restore();
+    stubRuntime(false);
+    await resolveDevMode();
+    assert.equal(isDevMode(), false);
+  });
+
+  it("creates http and https servers from their typed configs", () => {
+    const httpConfig: HTTPConfig = { protocol: "http" };
+    const httpsConfig: HTTPSConfig = { protocol: "https" };
+
+    assert.ok(createConfiguredServer(httpConfig) instanceof http.Server);
+    assert.ok(createConfiguredServer(httpsConfig) instanceof https.Server);
   });
 }
 

@@ -69,9 +69,6 @@ function errorResponse(error: RequestContext["error"]): HTTPResult {
  * of another.
  */
 function copyHeaders(source: HTTPResult, target: HTTPResult) {
-  if (source === target) {
-    return;
-  }
   for (const [name, value] of Object.entries(source.peekHeaders() ?? {})) {
     if (name.toLowerCase() === "vary") {
       addVary(target, String(value));
@@ -178,11 +175,10 @@ function executeMiddleware(
   if (!hasHandlers(mode)) {
     return undefined;
   }
-  const handlers = getMultiHandlers(methods, path, mode);
-  if (handlers.length === 0) {
-    return undefined;
-  }
-  return executePriorityHandlers(handlers, requestContext);
+  return executePriorityHandlers(
+    getMultiHandlers(methods, path, mode),
+    requestContext,
+  );
 }
 
 function runMonitors(
@@ -459,11 +455,14 @@ export async function upgradeListener(
   protocol: "ws" | "wss",
 ) {
   const res = new ServerResponse(req);
-  await failure.failUpgradeOnError(
-    processUpgrade(req, socket, head, protocol, res),
-    res,
-    socket,
-  );
+  try {
+    await processUpgrade(req, socket, head, protocol, res);
+  } catch (cause) {
+    failure.failResponse(res, cause);
+    if (!res.socket) {
+      socket.destroy();
+    }
+  }
 }
 
 async function processUpgrade(
@@ -505,24 +504,19 @@ async function processUpgrade(
       path,
       `/${path.join("/")}`,
     );
-    if (!handler || Array.isArray(handler)) {
+    if (!handler) {
       mustSendResponse = true;
-      mustDestroySocket = true;
     } else {
       requestContext.matchedRoute = matchedRouteOf(handler);
-      const prefixExecution = executeMiddleware(
+      const prefixResult = await executeMiddleware(
         "prefix",
         [method],
         path,
         requestContext,
       );
-      const prefixResult = prefixExecution
-        ? await Promise.resolve(prefixExecution)
-        : undefined;
       if (prefixResult) {
         setMiddlewareResponse(requestContext, prefixResult);
         mustSendResponse = true;
-        mustDestroySocket = true;
       } else {
         const connection = openWebSocket(req, socket, head);
         if (connection) {
@@ -544,10 +538,7 @@ async function processUpgrade(
     }
   } finally {
     requestContext.error = requestError;
-    const monitorExecution = executeMonitors([method], path, requestContext);
-    if (monitorExecution) {
-      await monitorExecution;
-    }
+    await executeMonitors([method], path, requestContext);
     if (mustSendResponse) {
       refuseUpgrade(requestContext.response, res, socket);
     } else if (mustDestroySocket) {

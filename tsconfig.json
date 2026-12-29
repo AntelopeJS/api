@@ -4,11 +4,9 @@
     "module": "commonjs",
     "lib": ["ES2020"],
     "allowJs": true,
-    "checkJs": false,
     "outDir": "dist",
     "rootDir": "src",
     "strict": true,
-    "noImplicitAny": true,
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "removeComments": true,
@@ -18,7 +16,6 @@
     "declaration": true,
     "noEmitOnError": true,
     "sourceMap": true,
-    "useDefineForClassFields": true,
     "types": ["node", "mocha"]
   },
   "include": ["src/**/*.ts", "src/**/*.js"]

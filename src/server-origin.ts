@@ -8,10 +8,7 @@ import { DEFAULT_HTTP_PORT, type ServerConfig } from "./server-config";
  * `127.0.0.1` is preferred over `localhost` because it is unambiguous:
  * `localhost` goes through the resolver, which may answer `::1` first,
  * and a server bound to an IPv4 wildcard (`host: "0.0.0.0"`) does not
- * answer there at all. The dev registry published `localhost` before;
- * the change stays inside this repository, because the consumer that
- * reads it — the frontend discovery — preserves an explicit host
- * verbatim and only rewrites wildcards, which never reach it anymore.
+ * answer there at all.
  *
  * What matters more than the choice itself is that there is exactly one
  * answer to "where is this server": a browser treats `localhost` and

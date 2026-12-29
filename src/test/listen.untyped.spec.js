@@ -7,6 +7,7 @@ import {
   listenServers,
   start,
 } from "../index";
+import { createConfiguredServer } from "../server-factory";
 import { restoreServersAfterEach, stubRuntime } from "./listen-fixture";
 
 const TEST_HOST = "127.0.0.1";
@@ -55,5 +56,9 @@ describe("Port fallback, untyped input", () => {
     start();
 
     await assert.rejects(listenServers(), /Invalid http server port/);
+  });
+
+  it("rejects an unknown server protocol", () => {
+    assert.throws(() => createConfiguredServer({ protocol: "ftp" }), TypeError);
   });
 });

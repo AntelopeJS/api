@@ -4,7 +4,6 @@ import * as tls from "node:tls";
 import type { ServerConfig } from "./server-config";
 import {
   buildCandidatePorts,
-  isPortInUseError,
   resolveBoundPort,
   resolveRequestedPort,
 } from "./port-binding";
@@ -299,7 +298,7 @@ async function bindListener(
         requestedPort,
       });
     }
-    if (!isPortInUseError(error)) {
+    if (error?.code !== "EADDRINUSE") {
       throw error;
     }
   }

@@ -207,6 +207,37 @@ describe("WebSocket upgrade refusal", () => {
     assert.equal(answered, 400);
     assert.equal(await Promise.race([monitored, unseen]), 400);
   });
+
+  it("destroys the socket and notifies async monitors when a handler throws after upgrade", async () => {
+    const monitored = new Promise<unknown>((resolve) => {
+      registerHandler(
+        MONITOR_ID,
+        { mode: "monitor", method: "GET", location: SOCKET_PATH },
+        async ({ error }) => {
+          await Promise.resolve();
+          resolve(error);
+        },
+      );
+    });
+    registerHandler(
+      HANDLER_ID,
+      { mode: "websocket", method: "GET", location: SOCKET_PATH },
+      () => {
+        throw new Error("handler boom");
+      },
+    );
+
+    const closed = await new Promise<boolean>((resolve, reject) => {
+      const socket = new WebSocket(`ws://${TEST_HOST}:${port}${SOCKET_PATH}`);
+      socket.on("close", () => resolve(true));
+      socket.on("error", reject);
+    });
+
+    assert.equal(closed, true);
+    const seenError = await monitored;
+    assert.ok(seenError instanceof Error);
+    assert.equal(seenError.message, "handler boom");
+  });
 });
 
 describe("WebSocket upgrade origin", () => {

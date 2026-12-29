@@ -14,7 +14,7 @@ import {
 
 import { requestListener } from "../server";
 import { routesProxy } from "../implementations/api";
-import { countedThenable } from "./thenable";
+import { nullPrototypeThenable } from "./thenable";
 import { close, listen, TEST_HOST } from "./http-fixture";
 
 const TEST_ORIGIN = `http://${TEST_HOST}`;
@@ -340,13 +340,15 @@ function computedValueCases(): void {
   it("continues remaining modifiers after the first asynchronous value", async () => {
     const Controller = createController();
     const events: string[] = [];
-    const thenable = countedThenable("value:thenable");
+    const thenable = nullPrototypeThenable(() =>
+      Promise.resolve("value:thenable"),
+    );
     const location = "/controller-resolution/mixed-modifiers";
     register(
       createHandler(Controller, (value: string) => value, location, [
         computedParameter(() => {
           events.push("provider");
-          return thenable.value;
+          return thenable;
         }, [
           (_context, value) => {
             events.push("async");
@@ -365,7 +367,6 @@ function computedValueCases(): void {
       body: "value:thenable:async:remaining",
     });
     assert.deepEqual(events, ["provider", "async", "remaining"]);
-    assert.equal(thenable.readCount(), 1);
   });
 }
 

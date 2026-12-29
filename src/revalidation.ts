@@ -14,20 +14,12 @@ const NOT_MODIFIED_STATUS = 304;
 const SAFE_METHODS = ["GET", "HEAD"];
 const NO_STORE = /\bno-store\b/i;
 
-/** A text has at least as many bytes as characters, so a long one is not counted. */
-function isOverMinimum(body: string): boolean {
-  return (
-    body.length > MIN_NEGOTIATED_BYTES ||
-    Buffer.byteLength(body) > MIN_NEGOTIATED_BYTES
-  );
-}
-
 function isTaggable(response: HTTPResult, res: ServerResponse): boolean {
   return (
     SAFE_METHODS.includes(res.req.method ?? "") &&
     response.getStatus() === OK_STATUS &&
     !response.isStream() &&
-    isOverMinimum(response.getBody()) &&
+    Buffer.byteLength(response.getBody()) > MIN_NEGOTIATED_BYTES &&
     headerOf(response, res, "ETag") === undefined &&
     !NO_STORE.test(headerOf(response, res, "Cache-Control") ?? "") &&
     !hasOwnFraming(response, res)

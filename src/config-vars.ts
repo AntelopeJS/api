@@ -18,13 +18,6 @@ const MISSING_PUBLIC_BASE_URL_MESSAGE =
   "It is published as API_PUBLIC_BASE_URL and used for presigned asset URLs, CORS origins, redirect allowlists and e-mail links. " +
   "It is optional only in development, where it defaults to API_LOCAL_BASE_URL.";
 
-/**
- * Raised outside development when `publicBaseUrl` is not configured.
- */
-export class MissingPublicBaseUrlError extends Error {
-  override readonly name = "MissingPublicBaseUrlError";
-}
-
 function configuredPublicBaseUrl(config: Config): string | undefined {
   return (
     config.publicBaseUrl?.trim().replace(TRAILING_SLASHES, "") || undefined
@@ -44,7 +37,7 @@ export function assertPublicBaseUrl(config: Config, isDev: boolean): void {
     return;
   }
 
-  throw new MissingPublicBaseUrlError(MISSING_PUBLIC_BASE_URL_MESSAGE);
+  throw new Error(MISSING_PUBLIC_BASE_URL_MESSAGE);
 }
 
 /**

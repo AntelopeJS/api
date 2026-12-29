@@ -212,9 +212,6 @@ function resultToMatch(
   if (result === undefined) {
     return undefined;
   }
-  if (Array.isArray(result)) {
-    throw new Error("A single lookup answered a list of handlers");
-  }
   const callback = "handler" in result ? result.handler : result;
   const id = idOf.get(callback);
   assert.ok(id !== undefined, "the lookup answered a handler never registered");

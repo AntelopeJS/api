@@ -2,13 +2,10 @@ import type { HandlerPriority } from "@antelopejs/interface-api";
 
 import type { RouteCallback } from "./request-context";
 
-interface IdentifiableRouteCallback {
+export interface IndexedRouteCallback {
   id: string;
   callback: RouteCallback;
   priority: HandlerPriority;
-}
-
-export interface IndexedRouteCallback extends IdentifiableRouteCallback {
   exactPath?: string;
 }
 
@@ -31,7 +28,6 @@ export class RouteLevel {
   handlers: IndexedRouteCallback[] = [];
   staticRoutes = new Map<string, RouteLevel>();
   dynamicRoutes = new Map<string, DynamicRoute>();
-  dynamicRouteList: DynamicRoute[] = [];
   catchAllRoutes: CatchAllRoute[] = [];
 }
 

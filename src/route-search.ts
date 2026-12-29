@@ -13,7 +13,6 @@ export interface HandlerSearch {
   path: string[];
   result: HandlerResult[];
   parameters: Record<string, string>;
-  parameterCount: number;
   /** The parameter of the `::` segment being searched. */
   catchAll?: string;
   multi: boolean;
@@ -44,15 +43,12 @@ function searchWithParameter(
   value: string,
 ): boolean {
   const { parameters } = search;
-  const previousValue =
-    search.parameterCount > 0 ? ownParameter(parameters, name) : undefined;
+  const previousValue = ownParameter(parameters, name);
   parameters[name] = value;
-  search.parameterCount += 1;
   findHandlers(search, depth, level);
   if (isSettled(search)) {
     return true;
   }
-  search.parameterCount -= 1;
   restoreParameter(parameters, name, previousValue);
   return false;
 }
@@ -69,12 +65,10 @@ function searchWithParameters(
   for (let index = 0; index < names.length; ++index) {
     parameters[names[index]] = match[index + 1];
   }
-  search.parameterCount += names.length;
   findHandlers(search, depth, route.sub);
   if (isSettled(search)) {
     return true;
   }
-  search.parameterCount -= names.length;
   for (let index = 0; index < names.length; ++index) {
     restoreParameter(parameters, names[index], previousValues[index]);
   }
@@ -87,7 +81,7 @@ function searchDynamicRoutes(
   level: RouteLevel,
 ): boolean {
   const part = search.path[depth];
-  for (const route of level.dynamicRouteList) {
+  for (const route of level.dynamicRoutes.values()) {
     if (
       (route.requiredPrefix && !part.startsWith(route.requiredPrefix)) ||
       (route.requiredSuffix && !part.endsWith(route.requiredSuffix))
@@ -144,9 +138,6 @@ function searchCatchAllRoutes(
     }
 
     const captured = path.slice(depth, path.length - suffixLen);
-    if (captured.length < 1) {
-      continue;
-    }
 
     search.catchAll = catchAll.paramName;
     const isFound = searchWithParameter(
