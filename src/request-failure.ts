@@ -71,10 +71,7 @@ export function failOnStreamError(
 ): void {
   if (response.isStream()) {
     response
-      .getWriteStream(
-        response.getContentType(),
-        response.getStatus(),
-      )
+      .getWriteStream(response.getContentType(), response.getStatus())
       .on("error", (cause) => failResponse(res, cause));
   }
 }
