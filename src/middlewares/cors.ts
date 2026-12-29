@@ -12,8 +12,6 @@ import {
 import { isDevMode } from "../dev-mode";
 import { getConfig } from "../module-config";
 
-type RequestHeaderValue = string | string[] | undefined;
-
 const DEFAULT_ALLOWED_METHODS = "GET,HEAD,PUT,PATCH,POST,DELETE";
 const FALSE_ORIGIN = "false";
 const CREDENTIALS_ENABLED_VALUE = "true";
@@ -29,51 +27,33 @@ const VARY_ORIGIN = "Origin";
 const VARY_ORIGIN_AND_REQUEST_HEADERS =
   "Origin, Access-Control-Request-Headers";
 
-function isString(value: AllowedOrigin | undefined): value is string {
-  return typeof value === "string" || value instanceof String;
-}
-
-function toHeaderValue(value: RequestHeaderValue): string {
-  if (Array.isArray(value)) {
-    return value.join(",");
-  }
-
-  return value ?? "";
-}
-
 function isOriginAllowed(
   origin: string,
   allowedOrigin?: AllowedOrigin,
 ): boolean {
-  if (Array.isArray(allowedOrigin)) {
-    return allowedOrigin.some((item) => isOriginAllowed(origin, item));
+  if (allowedOrigin === undefined) {
+    return false;
   }
 
-  if (isString(allowedOrigin)) {
-    return origin === allowedOrigin;
+  if (Array.isArray(allowedOrigin)) {
+    return allowedOrigin.some((item) => isOriginAllowed(origin, item));
   }
 
   if (allowedOrigin instanceof RegExp) {
     return origin.search(allowedOrigin) !== -1;
   }
 
-  return Boolean(allowedOrigin);
+  return origin === allowedOrigin;
 }
 
 function isLoopbackOrigin(origin: string): boolean {
-  try {
-    const url = new URL(origin);
-    if (url.origin !== origin) {
-      return false;
-    }
-
-    return (
-      LOOPBACK_PROTOCOLS.includes(url.protocol) &&
-      LOOPBACK_HOSTNAMES.includes(url.hostname)
-    );
-  } catch {
-    return false;
-  }
+  const url = URL.parse(origin);
+  return (
+    url !== null &&
+    url.origin === origin &&
+    LOOPBACK_PROTOCOLS.includes(url.protocol) &&
+    LOOPBACK_HOSTNAMES.includes(url.hostname)
+  );
 }
 
 function isPreflightRequest(requestContext: RequestContext): boolean {
@@ -136,35 +116,13 @@ export function refuseOrigin(requestContext: RequestContext): boolean {
   return true;
 }
 
-function isCredentialsEnabled(cors: CorsConfig): boolean {
-  return cors.credentials ?? DEFAULT_CREDENTIALS;
-}
-
 function addCredentialsHeader(response: HTTPResult, cors: CorsConfig): void {
-  if (isCredentialsEnabled(cors)) {
+  if (cors.credentials ?? DEFAULT_CREDENTIALS) {
     response.addHeader(
       "Access-Control-Allow-Credentials",
       CREDENTIALS_ENABLED_VALUE,
     );
   }
-}
-
-function hasStaticAllowedHeaders(cors: CorsConfig): boolean {
-  return Boolean(cors.allowedHeaders && cors.allowedHeaders.length > 0);
-}
-
-function resolveAllowedHeaders(
-  cors: CorsConfig,
-  requestContext: RequestContext,
-): string {
-  const { allowedHeaders } = cors;
-  if (allowedHeaders && allowedHeaders.length > 0) {
-    return allowedHeaders.join(",");
-  }
-
-  return toHeaderValue(
-    requestContext.rawRequest.headers["access-control-request-headers"],
-  );
 }
 
 function addPreflightHeaders(
@@ -175,20 +133,19 @@ function addPreflightHeaders(
 ): void {
   const allowedMethods =
     cors.allowedMethods?.join(",") ?? DEFAULT_ALLOWED_METHODS;
+  const staticAllowedHeaders = cors.allowedHeaders?.join(",");
+  const allowedHeaders =
+    staticAllowedHeaders ||
+    (requestContext.rawRequest.headers["access-control-request-headers"] ?? "");
 
   response.addHeader("Access-Control-Allow-Origin", allowedOriginHeader);
   response.addHeader(
     "Vary",
-    hasStaticAllowedHeaders(cors)
-      ? VARY_ORIGIN
-      : VARY_ORIGIN_AND_REQUEST_HEADERS,
+    staticAllowedHeaders ? VARY_ORIGIN : VARY_ORIGIN_AND_REQUEST_HEADERS,
   );
   response.addHeader("Access-Control-Allow-Methods", allowedMethods);
   addCredentialsHeader(response, cors);
-  response.addHeader(
-    "Access-Control-Allow-Headers",
-    resolveAllowedHeaders(cors, requestContext),
-  );
+  response.addHeader("Access-Control-Allow-Headers", allowedHeaders);
 
   response.addHeader(
     "Access-Control-Max-Age",

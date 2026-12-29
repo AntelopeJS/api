@@ -7,6 +7,7 @@ import type {
 import type { Tracer } from "./trace";
 import type { Evaluator } from "./evaluator";
 import type { Callable } from "./loaded-code";
+import { methodKey } from "../route-table";
 import { ownEntries } from "../computed-entries";
 import { addFacts, emptyFacts, type Facts } from "./facts";
 import {
@@ -33,14 +34,10 @@ interface ReadParameter {
   facts: Facts;
 }
 
-/** The methods that stand for every method, as the route table reads them. */
-const ANY_METHOD = new Set(["", "*", "any"]);
-
 /** Whether a middleware location covers the location of a route. */
 function covers(middleware: RouteHandler, handler: RouteHandler): boolean {
-  const method = middleware.method.toLowerCase();
-  const isSameMethod =
-    ANY_METHOD.has(method) || method === handler.method.toLowerCase();
+  const method = methodKey(middleware.method);
+  const isSameMethod = method === "any" || method === methodKey(handler.method);
   const [prefix, location] = [middleware, handler].map((route) =>
     route.location.split("/").filter((part) => part),
   );

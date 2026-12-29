@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { finished, type Duplex } from "node:stream";
+import { finished } from "node:stream";
 import { HTTPResult } from "@antelopejs/interface-api";
 import { Logging } from "@antelopejs/interface-core/logging";
 
@@ -135,24 +135,4 @@ export function destroyStreamOnClose(
       body.destroy();
     }
   });
-}
-
-/**
- * Waits for the handling of an upgrade request. When it fails, ends `res`
- * through {@link failResponse}, and closes `socket` when no answer holds it,
- * such as after the upgrade. Never rejects.
- */
-export async function failUpgradeOnError(
-  handling: Promise<void>,
-  res: ServerResponse,
-  socket: Duplex,
-): Promise<void> {
-  try {
-    await handling;
-  } catch (cause) {
-    failResponse(res, cause);
-    if (!res.socket) {
-      socket.destroy();
-    }
-  }
 }

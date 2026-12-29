@@ -10,7 +10,6 @@ import {
   API_PORT,
   API_PUBLIC_BASE_URL,
   configVars,
-  MissingPublicBaseUrlError,
 } from "../config-vars";
 import {
   applyReservedPorts,
@@ -251,7 +250,10 @@ describe("Config variables publication", () => {
     const config = singleServerConfig(CONSTRUCT_FREE_PORT);
     delete config.publicBaseUrl;
 
-    await assert.rejects(provide(config), MissingPublicBaseUrlError);
+    await assert.rejects(
+      provide(config),
+      /Missing required configuration key "publicBaseUrl"/,
+    );
   });
 
   it("defaults publicBaseUrl to the local base url in development", async () => {

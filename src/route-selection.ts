@@ -26,12 +26,6 @@ export interface SelectedRoute {
   methods: readonly string[];
 }
 
-function asSingleHandler(
-  handler: ReturnType<typeof findRouteHandler>,
-): HandlerResult | RouteCallback | undefined {
-  return Array.isArray(handler) ? undefined : handler;
-}
-
 /**
  * Selects the handler for a request. A HEAD request without a HEAD handler
  * runs the handler a GET request would, one for any method included, together
@@ -47,11 +41,9 @@ export function selectRoute(
       ? findHeadHandler(path, exactPath)
       : findRouteHandler("handler", method, path, exactPath);
   if (handler || method !== "head") {
-    return { method, handler: asSingleHandler(handler), methods: [method] };
+    return { method, handler, methods: [method] };
   }
-  const getHandler = asSingleHandler(
-    findRouteHandler("handler", "get", path, exactPath),
-  );
+  const getHandler = findRouteHandler("handler", "get", path, exactPath);
   return {
     method,
     handler: getHandler,

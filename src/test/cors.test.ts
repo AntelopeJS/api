@@ -70,6 +70,40 @@ function standardHeaders(headers: RequestHeaders): Record<string, string> {
   return context.response.getHeaders();
 }
 
+function originMatchingCases(): void {
+  it("matches arrays of string and RegExp origins and rejects unset allowedOrigins", () => {
+    setCorsConfig({
+      allowedOrigins: [ALLOWED_ORIGIN, /^https:\/\/sub\.example\.org$/],
+    });
+    assert.equal(
+      standardHeaders({ origin: ALLOWED_ORIGIN })[
+        "Access-Control-Allow-Origin"
+      ],
+      ALLOWED_ORIGIN,
+    );
+    assert.equal(
+      standardHeaders({ origin: "https://sub.example.org" })[
+        "Access-Control-Allow-Origin"
+      ],
+      "https://sub.example.org",
+    );
+    assert.equal(
+      standardHeaders({ origin: "https://other.example" })[
+        "Access-Control-Allow-Origin"
+      ],
+      "false",
+    );
+
+    setCorsConfig({});
+    assert.equal(
+      standardHeaders({ origin: ALLOWED_ORIGIN })[
+        "Access-Control-Allow-Origin"
+      ],
+      "false",
+    );
+  });
+}
+
 describe("CORS", () => {
   let originalConfig: ReturnType<typeof getConfig>;
   let originalDevMode: boolean;
@@ -112,6 +146,8 @@ describe("CORS", () => {
     assert.equal(headers["Access-Control-Allow-Origin"], ALLOWED_ORIGIN);
     assert.equal(headers["Access-Control-Allow-Credentials"], "true");
   });
+
+  originMatchingCases();
 
   it("omits the credentials header when credentials are disabled", () => {
     setCorsConfig({ allowedOrigins: ALLOWED_ORIGIN, credentials: false });

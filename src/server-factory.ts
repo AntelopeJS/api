@@ -6,8 +6,6 @@ import type stream from "node:stream";
 import { requestListener, upgradeListener } from "./server";
 import {
   DEFAULT_KEEP_ALIVE_TIMEOUT_MS,
-  type HTTPConfig,
-  type HTTPSConfig,
   type ServerConfig,
   type ServerProtocol,
   type SocketProtocol,
@@ -15,15 +13,6 @@ import {
 
 /** How long the rest of a body nobody reads any more may take to arrive. */
 const ABANDONED_BODY_GRACE_MS = 5000;
-
-interface ConfigByProtocol {
-  http: HTTPConfig;
-  https: HTTPSConfig;
-}
-
-type ServerFactories = {
-  [P in ServerProtocol]: (config: ConfigByProtocol[P]) => net.Server;
-};
 
 /**
  * Asks the client to close the connection after its only pending response,
@@ -173,37 +162,26 @@ function isWebSocketUpgrade(req: http.IncomingMessage): boolean {
   return req.headers.upgrade?.toLowerCase() === "websocket";
 }
 
-function createHTTPServer(config: HTTPConfig): net.Server {
-  const server = http.createServer({
-    shouldUpgradeCallback: isWebSocketUpgrade,
-    ...config,
-    keepAliveTimeout: config.keepAliveTimeout ?? DEFAULT_KEEP_ALIVE_TIMEOUT_MS,
-  });
-  attachServerListeners(server, "http", "ws");
-  return server;
-}
-
-function createHTTPSServer(config: HTTPSConfig): net.Server {
-  const server = https.createServer({
-    shouldUpgradeCallback: isWebSocketUpgrade,
-    ...config,
-    keepAliveTimeout: config.keepAliveTimeout ?? DEFAULT_KEEP_ALIVE_TIMEOUT_MS,
-  });
-  attachServerListeners(server, "https", "wss");
-  return server;
-}
-
-const SERVER_FACTORY_BY_PROTOCOL: ServerFactories = {
-  http: (config) => createHTTPServer(config),
-  https: (config) => createHTTPSServer(config),
-};
-
-function createServerFor<P extends ServerProtocol>(
-  config: ConfigByProtocol[P] & { protocol: P },
-): net.Server {
-  return SERVER_FACTORY_BY_PROTOCOL[config.protocol](config);
-}
-
 export function createConfiguredServer(config: ServerConfig): net.Server {
-  return createServerFor(config);
+  const keepAliveTimeout =
+    config.keepAliveTimeout ?? DEFAULT_KEEP_ALIVE_TIMEOUT_MS;
+  if (config.protocol === "https") {
+    const server = https.createServer({
+      shouldUpgradeCallback: isWebSocketUpgrade,
+      ...config,
+      keepAliveTimeout,
+    });
+    attachServerListeners(server, "https", "wss");
+    return server;
+  }
+  if (config.protocol === "http") {
+    const server = http.createServer({
+      shouldUpgradeCallback: isWebSocketUpgrade,
+      ...config,
+      keepAliveTimeout,
+    });
+    attachServerListeners(server, "http", "ws");
+    return server;
+  }
+  throw new TypeError("Unsupported server protocol");
 }

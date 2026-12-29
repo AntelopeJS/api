@@ -27,7 +27,7 @@ function partsOf(location: string): string[] {
   return location.split("/").filter((part) => part);
 }
 
-function methodKey(method: string | undefined): string {
+export function methodKey(method: string | undefined): string {
   const key = method?.toLowerCase();
   return !key || key === "*" ? ANY_METHOD : key;
 }
@@ -57,11 +57,7 @@ interface Placement {
 
 const placements = new Map<string, Placement[]>();
 
-type HandlerLookupResult =
-  | HandlerResult
-  | RouteCallback
-  | HandlerResult[]
-  | undefined;
+type HandlerLookupResult = HandlerResult | RouteCallback | undefined;
 type ExactHandlerIndex = Map<string, Map<string, RouteCallback>>;
 
 const exactHandlerIndexes = new WeakMap<MethodTable, ExactHandlerIndex>([
@@ -116,7 +112,6 @@ function findForMethod(
     }
   }
   search.parameters = {};
-  search.parameterCount = 0;
   findHandlers(search, 0, level);
   return isSettled(search) ? search.result[0] : undefined;
 }
@@ -126,23 +121,9 @@ function singleSearch(path: string[], exactPath: string): HandlerSearch {
     path,
     result: [],
     parameters: {},
-    parameterCount: 0,
     multi: false,
     exactPath,
   };
-}
-
-function getHandler(
-  method: string,
-  path: string[],
-  source: MethodTable,
-  exactPath: string,
-): HandlerLookupResult {
-  const search = singleSearch(path, exactPath);
-  return (
-    findForMethod(source, method, search) ??
-    findForMethod(source, ANY_METHOD, search)
-  );
 }
 
 /** Whether `level` holds no handler and no branch that leads to one. */
@@ -150,7 +131,7 @@ function isEmptyLevel(level: RouteLevel): boolean {
   return (
     level.handlers.length === 0 &&
     level.staticRoutes.size === 0 &&
-    level.dynamicRouteList.length === 0 &&
+    level.dynamicRoutes.size === 0 &&
     level.catchAllRoutes.length === 0
   );
 }
@@ -192,7 +173,6 @@ function branchOf(level: RouteLevel, parts: string[]): Branch | undefined {
       rest,
       detach: () => {
         level.dynamicRoutes.delete(part);
-        level.dynamicRouteList.splice(level.dynamicRouteList.indexOf(route), 1);
       },
     };
   }
@@ -322,7 +302,6 @@ export function registerHandler(
       if (!route) {
         route = compileDynamicRoute(part);
         level.dynamicRoutes.set(part, route);
-        level.dynamicRouteList.push(route);
       }
       level = route.sub;
     } else {
@@ -389,7 +368,6 @@ export function getMultiHandlers(
     path,
     result: [],
     parameters: {},
-    parameterCount: 0,
     multi: true,
   };
   for (const method of methods) {
@@ -417,5 +395,10 @@ export function findRouteHandler(
   path: string[],
   exactPath: string,
 ): HandlerLookupResult {
-  return getHandler(method, path, roots[mode], exactPath);
+  const source = roots[mode];
+  const search = singleSearch(path, exactPath);
+  return (
+    findForMethod(source, method, search) ??
+    findForMethod(source, ANY_METHOD, search)
+  );
 }

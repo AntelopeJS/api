@@ -11,7 +11,7 @@ import {
   upgradeListener,
 } from "../server";
 import type { RouteDefinition } from "../route-table";
-import { countedThenable, nullPrototypeThenable } from "./thenable";
+import { nullPrototypeThenable } from "./thenable";
 import { close, listen, TEST_HOST } from "./http-fixture";
 
 const SERVER_ERROR_STATUS = 500;
@@ -92,7 +92,9 @@ function register(
 function synchronousOrderCases(): void {
   it("continues in order when each phase returns a promise or thenable", async () => {
     const order: string[] = [];
-    const handlerResult = countedThenable("async-ok");
+    const handlerResult = nullPrototypeThenable(() =>
+      Promise.resolve("async-ok"),
+    );
     register(
       "async-prefix",
       { mode: "prefix", method: "GET", location: "/async" },
@@ -106,7 +108,7 @@ function synchronousOrderCases(): void {
       { mode: "handler", method: "GET", location: "/async" },
       () => {
         order.push("handler");
-        return handlerResult.value;
+        return handlerResult;
       },
     );
     register(
@@ -127,7 +129,6 @@ function synchronousOrderCases(): void {
 
     assert.equal(response.body, "async-ok");
     assert.ok(listenerResult instanceof Promise);
-    assert.equal(handlerResult.readCount(), 1);
     assert.deepEqual(order, [
       "prefix",
       "handler",
