@@ -1,16 +1,13 @@
 import assert from "node:assert";
-import { createServer, type Server } from "node:http";
+import type { Server } from "node:http";
 import { HTTPResult } from "@antelopejs/interface-api";
 
 import {
   registerHandler,
-  requestListener,
   type RouteCallback,
   unregisterHandler,
 } from "../server";
-import { isAddressInfo } from "../port-binding";
-
-const TEST_HOST = "127.0.0.1";
+import { close, startHttpServer, TEST_HOST } from "./http-fixture";
 
 interface ThrownCase {
   location: string;
@@ -63,26 +60,6 @@ const CASES: ThrownCase[] = [
   },
 ];
 
-function listen(server: Server): Promise<number> {
-  return new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, TEST_HOST, () => {
-      const address = server.address();
-      if (!isAddressInfo(address)) {
-        reject(new Error("Test server did not bind a TCP port"));
-        return;
-      }
-      resolve(address.port);
-    });
-  });
-}
-
-function close(server: Server): Promise<void> {
-  return new Promise((resolve, reject) => {
-    server.close((error) => (error ? reject(error) : resolve()));
-  });
-}
-
 async function answer(
   port: number,
   location: string,
@@ -96,13 +73,11 @@ async function answer(
 }
 
 describe("Server answer to a thrown value", () => {
-  const server = createServer((incoming, response) => {
-    void requestListener(incoming, response, "http");
-  });
+  let server: Server;
   let port: number;
 
   before(async () => {
-    port = await listen(server);
+    ({ server, port } = await startHttpServer());
     for (const { location, thrower } of CASES) {
       registerHandler(
         location,
@@ -133,9 +108,7 @@ describe("Server answer to a thrown value", () => {
 });
 
 describe("Postfix handlers when the main handler throws", () => {
-  const server = createServer((incoming, response) => {
-    void requestListener(incoming, response, "http");
-  });
+  let server: Server;
   const throwers = {
     "/postfix-after-throw": () => {
       throw new Error("handler failed");
@@ -147,7 +120,7 @@ describe("Postfix handlers when the main handler throws", () => {
   let port: number;
 
   before(async () => {
-    port = await listen(server);
+    ({ server, port } = await startHttpServer());
     for (const [location, thrower] of Object.entries(throwers)) {
       registerHandler(
         location,

@@ -10,9 +10,9 @@ import {
   unregisterHandler,
   upgradeListener,
 } from "../server";
-import { isAddressInfo } from "../port-binding";
+import { close, listen, TEST_HOST } from "./http-fixture";
+import { delay } from "./listen-fixture";
 
-const TEST_HOST = "127.0.0.1";
 const SOCKET_PATH = "/crash/socket";
 const HANDLER_ID = "websocket-crash-handler";
 const PREFIX_ID = "websocket-crash-prefix";
@@ -27,24 +27,6 @@ const UPGRADE_HEAD = [
   "",
   "",
 ].join("\r\n");
-
-function listen(server: Server): Promise<number> {
-  return new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, TEST_HOST, () => {
-      const address = server.address();
-      if (!isAddressInfo(address)) {
-        reject(new Error("Test server did not bind a TCP port"));
-        return;
-      }
-      resolve(address.port);
-    });
-  });
-}
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 /** Registers the WebSocket handler, and a prefix when one is given. */
 function registerSocket(prefix?: RouteCallback): void {
@@ -97,7 +79,7 @@ describe("A WebSocket client cannot crash the process", () => {
   after(async () => {
     process.off("uncaughtException", record);
     server.closeAllConnections();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await close(server);
   });
 
   it("survives a malformed frame from a handler without an error listener", async () => {

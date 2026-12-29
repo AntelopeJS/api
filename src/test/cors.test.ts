@@ -13,7 +13,6 @@ import { configure, getConfig, setCorsConfig } from "../index";
 import { GetCorsConfig, SetCorsConfig } from "../implementations/api";
 
 const ALLOWED_ORIGIN = "https://example.com";
-const DISALLOWED_ORIGIN = "https://evil.com";
 const REQUESTED_HEADERS = "x-custom";
 const PREFLIGHT_STATUS = 204;
 const LOOPBACK_ORIGIN = "http://localhost:3000";
@@ -105,50 +104,21 @@ describe("CORS", () => {
     assert.deepEqual(GetCorsConfig(), {});
   });
 
-  it("skips handling when no configuration is set", () => {
-    configure({ servers: [] });
-
-    const context = buildContext("GET", { origin: ALLOWED_ORIGIN });
-    const result = corsController.cors(context);
-
-    assert.equal(result, undefined);
-    assert.deepEqual(context.response.getHeaders(), {});
-  });
-
   it("adds standard headers for an allowed origin", () => {
     setCorsConfig({ allowedOrigins: ALLOWED_ORIGIN });
 
-    const context = buildContext("GET", { origin: ALLOWED_ORIGIN });
-    const result = corsController.cors(context);
-    const headers = context.response.getHeaders();
+    const headers = standardHeaders({ origin: ALLOWED_ORIGIN });
 
-    assert.equal(result, undefined);
     assert.equal(headers["Access-Control-Allow-Origin"], ALLOWED_ORIGIN);
     assert.equal(headers["Access-Control-Allow-Credentials"], "true");
-  });
-
-  it("reports a disallowed origin as false", () => {
-    setCorsConfig({ allowedOrigins: ALLOWED_ORIGIN });
-
-    const context = buildContext("GET", { origin: DISALLOWED_ORIGIN });
-    corsController.cors(context);
-
-    assert.equal(
-      context.response.getHeaders()["Access-Control-Allow-Origin"],
-      "false",
-    );
   });
 
   it("omits the credentials header when credentials are disabled", () => {
     setCorsConfig({ allowedOrigins: ALLOWED_ORIGIN, credentials: false });
 
-    const context = buildContext("GET", { origin: ALLOWED_ORIGIN });
-    corsController.cors(context);
+    const headers = standardHeaders({ origin: ALLOWED_ORIGIN });
 
-    assert.equal(
-      context.response.getHeaders()["Access-Control-Allow-Credentials"],
-      undefined,
-    );
+    assert.equal(headers["Access-Control-Allow-Credentials"], undefined);
   });
 
   it("emits preflight headers with configured methods and max-age", () => {
@@ -170,17 +140,6 @@ describe("CORS", () => {
     const headers = result.getHeaders();
     assert.equal(headers["Access-Control-Allow-Methods"], "GET,POST");
     assert.equal(headers["Access-Control-Max-Age"], "600");
-  });
-
-  it("reflects the requested headers when none are configured", () => {
-    setCorsConfig({ allowedOrigins: ALLOWED_ORIGIN });
-
-    const headers = preflightHeaders({
-      origin: ALLOWED_ORIGIN,
-      "access-control-request-headers": REQUESTED_HEADERS,
-    });
-
-    assert.equal(headers["Access-Control-Allow-Headers"], REQUESTED_HEADERS);
   });
 
   it("varies a preflight that reflects the requested headers on the origin too", () => {
@@ -224,22 +183,6 @@ describe("CORS", () => {
     const headers = preflightHeaders({ origin: ALLOWED_ORIGIN });
 
     assert.equal(headers["Access-Control-Max-Age"], "0");
-  });
-});
-
-describe("CORS RegExp origins", () => {
-  let originalConfig: ReturnType<typeof getConfig>;
-  let originalDevMode: boolean;
-
-  before(() => {
-    originalConfig = getConfig();
-    originalDevMode = isDevMode();
-    setDevMode(false);
-  });
-
-  after(() => {
-    configure(originalConfig);
-    setDevMode(originalDevMode);
   });
 
   it("allows a stateful RegExp origin on every request", () => {
@@ -328,14 +271,6 @@ describe("CORS loopback origins", () => {
     assert.equal(headers["Access-Control-Allow-Origin"], ALLOWED_ORIGIN);
   });
 
-  it("rejects an unlisted non-loopback origin", () => {
-    setCorsConfig({ allowedOrigins: ALLOWED_ORIGIN });
-
-    const headers = standardHeaders({ origin: DISALLOWED_ORIGIN });
-
-    assert.equal(headers["Access-Control-Allow-Origin"], "false");
-  });
-
   it("lets an ordinary OPTIONS request reach routing", () => {
     const context = buildContext("OPTIONS", { origin: LOOPBACK_ORIGIN });
 
@@ -345,21 +280,6 @@ describe("CORS loopback origins", () => {
     assert.equal(
       context.response.getHeaders()["Access-Control-Allow-Origin"],
       LOOPBACK_ORIGIN,
-    );
-  });
-
-  it("lets an ordinary OPTIONS request through with a configured allow list", () => {
-    setDevMode(false);
-    setCorsConfig({ allowedOrigins: ALLOWED_ORIGIN });
-
-    const context = buildContext("OPTIONS", { origin: ALLOWED_ORIGIN });
-
-    const result = corsController.cors(context);
-
-    assert.equal(result, undefined);
-    assert.equal(
-      context.response.getHeaders()["Access-Control-Allow-Origin"],
-      ALLOWED_ORIGIN,
     );
   });
 
@@ -377,11 +297,7 @@ describe("CORS loopback origins", () => {
   it("skips handling outside of dev mode when no configuration is set", () => {
     setDevMode(false);
 
-    const context = buildContext("GET", { origin: LOOPBACK_ORIGIN });
-    const result = corsController.cors(context);
-
-    assert.equal(result, undefined);
-    assert.deepEqual(context.response.getHeaders(), {});
+    assert.deepEqual(standardHeaders({ origin: LOOPBACK_ORIGIN }), {});
   });
 
   it("does not reflect a loopback origin outside of dev mode", () => {

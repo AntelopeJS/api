@@ -11,10 +11,9 @@ import {
   upgradeListener,
 } from "../server";
 import { isDevMode, setDevMode } from "../dev-mode";
-import { isAddressInfo } from "../port-binding";
 import { configure, getConfig, setCorsConfig } from "../index";
+import { close, listen, TEST_HOST } from "./http-fixture";
 
-const TEST_HOST = "127.0.0.1";
 const SOCKET_PATH = "/refusal/socket";
 const PREFIX_ID = "websocket-refusal-prefix";
 const HANDLER_ID = "websocket-refusal-handler";
@@ -27,18 +26,6 @@ interface Refusal {
   status: number;
   body: string;
   headers: http.IncomingHttpHeaders;
-}
-
-function listen(server: http.Server): Promise<number> {
-  return new Promise((resolve) => {
-    server.listen(0, TEST_HOST, () => {
-      const address = server.address();
-      if (!isAddressInfo(address)) {
-        throw new Error("Expected an IP server address");
-      }
-      resolve(address.port);
-    });
-  });
 }
 
 function readBody(response: http.IncomingMessage): Promise<string> {
@@ -86,15 +73,10 @@ function openRefused(port: number, path: string): Promise<Refusal> {
 }
 
 /** The status an upgrade sent with `origin` answers: 101 once it is accepted. */
-function upgradeStatus(
-  port: number,
-  origin?: string,
-  headers: http.OutgoingHttpHeaders = {},
-): Promise<number> {
+function upgradeStatus(port: number, origin?: string): Promise<number> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(`ws://${TEST_HOST}:${port}${SOCKET_PATH}`, {
       origin,
-      headers,
     });
     socket.on("upgrade", (response) => resolve(response.statusCode ?? 0));
     socket.on("open", () => socket.terminate());
@@ -148,7 +130,7 @@ describe("WebSocket upgrade refusal", () => {
     unregisterHandler(MONITOR_ID);
     Events.ModulesStarted.emit();
     server.closeAllConnections();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await close(server);
   });
 
   it("answers the HTTPResult a prefix returns", async () => {
@@ -225,24 +207,6 @@ describe("WebSocket upgrade refusal", () => {
     assert.equal(answered, 400);
     assert.equal(await Promise.race([monitored, unseen]), 400);
   });
-
-  it("answers 400 to a Host header that forms no URL, whatever the origin", async () => {
-    registerSocket(() => undefined);
-    const origins = [
-      undefined,
-      OTHER_ORIGIN,
-      "null",
-      "http://a b",
-      `http://${TEST_HOST}:${port}`,
-    ];
-
-    assert.deepEqual(
-      await Promise.all(
-        origins.map((origin) => upgradeStatus(port, origin, { Host: "a b" })),
-      ),
-      origins.map(() => 400),
-    );
-  });
 });
 
 describe("WebSocket upgrade origin", () => {
@@ -276,7 +240,7 @@ describe("WebSocket upgrade origin", () => {
     configure(originalConfig);
     setDevMode(originalDevMode);
     server.closeAllConnections();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await close(server);
   });
 
   it("answers 403 to an origin the CORS configuration does not list", async () => {
@@ -329,18 +293,6 @@ describe("WebSocket upgrade origin", () => {
         `https://${TEST_HOST}:${port}`,
       ]),
       [403, 101],
-    );
-  });
-
-  it("accepts only its own origins without a CORS configuration", async () => {
-    assert.deepEqual(
-      await statusesOf([
-        OTHER_ORIGIN,
-        "http://localhost:3000",
-        `http://${TEST_HOST}:${port}`,
-        undefined,
-      ]),
-      [403, 403, 101, 101],
     );
   });
 

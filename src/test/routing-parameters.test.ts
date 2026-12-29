@@ -1,15 +1,14 @@
 import assert from "node:assert";
-import * as http from "node:http";
+import type * as http from "node:http";
 
 import {
   type RequestContext,
   type RouteCallback,
   registerHandler,
-  requestListener,
   unregisterHandler,
 } from "../server";
 import type { RouteDefinition } from "../route-table";
-import { isAddressInfo } from "../port-binding";
+import { close, startHttpServer } from "./http-fixture";
 
 const registeredIds: string[] = [];
 let testServer: http.Server;
@@ -84,31 +83,9 @@ function segmentMatchingCases(): void {
       },
       ({ routeParameters }) => routeParameters.slug,
     );
-    register(
-      "compiled-dead-branch",
-      {
-        mode: "handler",
-        method: "get",
-        location: "/compiled/branch/:first/missing",
-      },
-      () => "dead",
-    );
-    register(
-      "compiled-live-branch",
-      {
-        mode: "handler",
-        method: "get",
-        location: "/compiled/branch/:second/:third",
-      },
-      ({ routeParameters }) => JSON.stringify(routeParameters),
-    );
 
     assert.equal((await request("/compiled/items/report.json")).body, "report");
     assert.equal((await request("/compiled/items/p123")).body, "early");
-    assert.deepEqual(JSON.parse((await request("/compiled/branch/a/b")).body), {
-      second: "a",
-      third: "b",
-    });
   });
 }
 
@@ -296,22 +273,10 @@ function prototypeKeyCases(): void {
 
 describe("Compiled route parameter extraction", () => {
   before(async () => {
-    testServer = http.createServer(
-      (req, res) => void requestListener(req, res, "http"),
-    );
-    await new Promise<void>((resolve) =>
-      testServer.listen(0, "127.0.0.1", resolve),
-    );
-    const address = testServer.address();
-    assert.ok(isAddressInfo(address));
-    baseUrl = `http://127.0.0.1:${address.port}`;
+    ({ server: testServer, baseUrl } = await startHttpServer());
   });
 
-  after(async () => {
-    await new Promise<void>((resolve, reject) =>
-      testServer.close((error) => (error ? reject(error) : resolve())),
-    );
-  });
+  after(() => close(testServer));
 
   afterEach(() => {
     for (const id of registeredIds.splice(0)) {

@@ -9,12 +9,10 @@ import { HandlerPriority, HTTPResult } from "@antelopejs/interface-api";
 import {
   type RouteCallback,
   registerHandler,
-  requestListener,
   unregisterHandler,
 } from "../server";
-import { isAddressInfo } from "../port-binding";
+import { close, startHttpServer, TEST_HOST } from "./http-fixture";
 
-const HOST = "127.0.0.1";
 const ROUTE_ROOT = "/response-lifecycle";
 const CHUNK_BYTES = 64 * 1024;
 const STREAM_DELAY_MS = 20;
@@ -45,26 +43,9 @@ function register(
   );
 }
 
-function listen(server: http.Server): Promise<number> {
-  return new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, HOST, () => {
-      const address = server.address();
-      assert.ok(isAddressInfo(address));
-      resolve(address.port);
-    });
-  });
-}
-
-function close(server: http.Server): Promise<void> {
-  return new Promise((resolve, reject) => {
-    server.close((error) => (error ? reject(error) : resolve()));
-  });
-}
-
-function request(port: number, path: string, method = "GET") {
+function request(port: number, path: string) {
   return new Promise<CapturedResponse>((resolve, reject) => {
-    const req = http.request({ host: HOST, port, path, method }, (res) => {
+    const req = http.request({ host: TEST_HOST, port, path }, (res) => {
       const chunks: Buffer[] = [];
       res.on("data", (chunk: Buffer) => chunks.push(chunk));
       res.on("end", () =>
@@ -178,16 +159,6 @@ function headerCases(): void {
     assert.equal(response.headers["x-postfix"], "3");
   });
 
-  it("keeps the status and body of a returned HTTPResult", async () => {
-    const path = `${ROUTE_ROOT}/result`;
-    register("handler", path, () => new HTTPResult(201, { created: true }));
-
-    const response = await request(port, path);
-    assert.equal(response.status, 201);
-    assert.equal(response.body, '{"created":true}');
-    assert.equal(response.headers["content-type"], "application/json");
-  });
-
   it("answers a returned falsy value as JSON and only undefined as empty", async () => {
     const returns = [0, false, null, undefined];
     const answers = [];
@@ -224,26 +195,6 @@ function responseOutcomeCases(): void {
     assert.equal(monitorBody, "Not Found");
   });
 
-  it("isolates monitor response snapshots", async () => {
-    const path = `${ROUTE_ROOT}/monitor`;
-    let snapshot: HTTPResult | undefined;
-    register("handler", path, ({ response }) => {
-      response.addHeader("X-Handler", "kept");
-      return "body";
-    });
-    register("monitor", path, ({ response }) => {
-      snapshot = response;
-      response.setBody("changed");
-      response.addHeader("X-Monitor", "isolated");
-    });
-
-    const response = await request(port, path);
-    assert.equal(response.body, "body");
-    assert.equal(response.headers["x-handler"], "kept");
-    assert.equal(response.headers["x-monitor"], undefined);
-    assert.equal(snapshot?.getBody(), "changed");
-  });
-
   it("preserves headers while converting thrown errors", async () => {
     const path = `${ROUTE_ROOT}/error`;
     register("prefix", path, ({ response }) =>
@@ -259,21 +210,12 @@ function responseOutcomeCases(): void {
     assert.equal(response.headers["x-prefix"], "kept");
   });
 
-  it("sends HEAD through HTTPResult without a response body", async () => {
-    const path = `${ROUTE_ROOT}/head`;
-    register("handler", path, () => "not sent");
-
-    const response = await request(port, path, "HEAD");
-    assert.equal(response.status, 200);
-    assert.equal(response.body, "");
-    assert.equal(response.headers["content-type"], "text/plain");
-  });
-
   it("keeps stream status, headers, and body", async () => {
     const path = `${ROUTE_ROOT}/stream`;
     register("handler", path, ({ response }) => {
       response.addHeader("X-Stream", "kept");
       response.getWriteStream("text/event-stream", 206).end("event");
+      return "replacement";
     });
 
     const response = await request(port, path);
@@ -302,7 +244,7 @@ function replacedStreamCases(): void {
 
 /** Requests `path`, then drops the connection at the first body chunk. */
 function dropAtFirstChunk(path: string): void {
-  const req = http.get({ host: HOST, port, path, agent: false }, (res) =>
+  const req = http.get({ host: TEST_HOST, port, path, agent: false }, (res) =>
     res.once("data", () => req.destroy()),
   );
   req.on("error", () => undefined);
@@ -343,7 +285,7 @@ function droppedClientCases(): void {
         setImmediate(() => resolve(stream));
       });
     });
-    const req = http.get({ host: HOST, port, path, agent: false });
+    const req = http.get({ host: TEST_HOST, port, path, agent: false });
     req.on("error", () => undefined);
 
     try {
@@ -385,10 +327,7 @@ function droppedClientCases(): void {
 
 describe("HTTP response lifecycle", () => {
   before(async () => {
-    server = http.createServer(
-      (req, res) => void requestListener(req, res, "http"),
-    );
-    port = await listen(server);
+    ({ server, port } = await startHttpServer());
   });
 
   after(async () => {

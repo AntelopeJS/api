@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import { createServer, type Server } from "node:http";
+import type { Server } from "node:http";
 import {
   type ComputedParameter,
   Controller as ControllerBase,
@@ -7,11 +7,9 @@ import {
   type RouteHandler,
 } from "@antelopejs/interface-api";
 
-import { requestListener } from "../server";
-import { isAddressInfo } from "../port-binding";
 import { routesProxy } from "../implementations/api";
+import { close, startHttpServer } from "./http-fixture";
 
-const TEST_HOST = "127.0.0.1";
 const USER = "alice";
 
 interface GuardedController {
@@ -58,16 +56,12 @@ describe("The computed properties of routes that share a controller", () => {
   }
 
   before(async () => {
-    server = createServer((req, res) => void requestListener(req, res, "http"));
-    await new Promise<void>((resolve) => server.listen(0, TEST_HOST, resolve));
-    const address = server.address();
-    assert.ok(isAddressInfo(address));
-    baseUrl = `http://${TEST_HOST}:${address.port}`;
+    ({ server, baseUrl } = await startHttpServer());
   });
 
   after(async () => {
     routeIds.forEach((id) => routesProxy.unregister(id));
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await close(server);
   });
 
   it("keeps the guard of a route once another route without it has answered", async () => {

@@ -2,7 +2,6 @@ import sinon from "sinon";
 import * as http from "node:http";
 import type * as tls from "node:tls";
 import { HandlerPriority } from "@antelopejs/interface-api";
-import * as coreRuntime from "@antelopejs/interface-core/runtime";
 
 import type { Config } from "../server-config";
 import {
@@ -10,18 +9,17 @@ import {
   registerHandler,
   unregisterHandler,
 } from "../server";
+import { listenServers, provide, start } from "../index";
 import {
-  configure,
-  getConfig,
-  listenServers,
-  provide,
-  start,
-  stop,
-} from "../index";
+  delay,
+  PUBLIC_BASE_URL,
+  restoreServersAfterEach,
+  stubRuntime,
+  TEST_HOST,
+} from "./listen-fixture";
 
-export const TEST_HOST = "127.0.0.1";
+export { delay, TEST_HOST };
 export const ROUTE_ROOT = "/stop-connections";
-const PUBLIC_BASE_URL = "https://api.example.com";
 export const SLOW_RESPONSE_MS = 100;
 export const LONG_RESPONSE_MS = 1500;
 export const LONG_GRACE_PERIOD_MS = 3000;
@@ -54,13 +52,6 @@ export interface CapturedResponse {
 /** The requests the routes of the current test have started to handle. */
 export const handledRequests = { count: 0 };
 
-function stubRuntime(): void {
-  sinon
-    .stub(coreRuntime, "GetRuntimeInfo")
-    .resolves({ dev: false, projectPath: "", env: "test" });
-  sinon.stub(coreRuntime, "RegisterDevServer").resolves();
-}
-
 function singleServerConfig(
   port: number,
   shutdownGracePeriodMs?: number,
@@ -77,10 +68,6 @@ function singleServerConfig(
         : { protocol: "http", ...address },
     ],
   };
-}
-
-export function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /**
@@ -100,7 +87,7 @@ export async function serve(
   shutdownGracePeriodMs?: number,
   tlsOptions?: tls.TlsOptions,
 ): Promise<void> {
-  stubRuntime();
+  stubRuntime(false);
   await provide(singleServerConfig(port, shutdownGracePeriodMs, tlsOptions));
   start();
   await listenServers();
@@ -173,25 +160,13 @@ export function registerSlowRoute(path: string, durationMs: number) {
  * test project started with.
  */
 export function restoreServerAfterEach(): void {
-  let originalConfig: Config;
-
-  before(() => {
-    originalConfig = getConfig();
-  });
+  restoreServersAfterEach();
 
   after(() => {
     registeredIds.splice(0).forEach((id) => unregisterHandler(id));
-    if (!originalConfig.servers?.length) {
-      return;
-    }
-
-    configure(originalConfig);
-    start();
   });
 
-  afterEach(async () => {
-    await stop();
-    sinon.restore();
+  afterEach(() => {
     handledRequests.count = 0;
   });
 }

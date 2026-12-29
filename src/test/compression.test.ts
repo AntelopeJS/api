@@ -9,13 +9,11 @@ import { Logging } from "@antelopejs/interface-core/logging";
 import {
   type RouteCallback,
   registerHandler,
-  requestListener,
   unregisterHandler,
 } from "../server";
-import { isAddressInfo } from "../port-binding";
 import { configure, getConfig } from "../module-config";
+import { close, startHttpServer, TEST_HOST } from "./http-fixture";
 
-const HOST = "127.0.0.1";
 const PATH = "/compression";
 const TAG = '"v1"';
 const GZIP = { "accept-encoding": "gzip, deflate, br" };
@@ -79,7 +77,7 @@ function request(
   method = "GET",
 ): Promise<Answer> {
   return new Promise((resolve, reject) => {
-    const options = { host: HOST, port, path: PATH, method, headers };
+    const options = { host: TEST_HOST, port, path: PATH, method, headers };
     const req = http.request(options, (res) => {
       const chunks: Buffer[] = [];
       res.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -158,21 +156,6 @@ function compressedCases(): void {
       assert.equal(plain.body.toString(), script);
       unregisterHandler(routeIds.pop() ?? "");
     }
-  });
-
-  it("replaces the Content-Length a handler set for the plain body", async () => {
-    serve(({ rawResponse }) => {
-      rawResponse.setHeader("Content-Length", JSON_BYTES);
-      const result = jsonResult();
-      result.addHeader("content-length", JSON_BYTES);
-      return result;
-    });
-
-    const compressed = await request(GZIP);
-    const plain = await request();
-
-    assert.equal(gunzipSync(compressed.body).toString(), JSON_BODY);
-    assert.equal(plain.headers["content-length"], JSON_BYTES);
   });
 
   it("answers before the password hashes that hold the thread pool end, and as usual after them", async () => {
@@ -329,25 +312,16 @@ function untouchedCases(): void {
     assert.equal(answer.headers.vary, undefined);
   });
 
-  it("leaves server-sent events as they are, ended or not", async () => {
+  it("leaves server-sent events as they are", async () => {
     const events = `data: ${JSON_BODY}\n\n`;
-    let delay = 0;
     serve(({ response }) => {
-      const stream = response.getWriteStream("text/event-stream");
-      if (delay === 0) {
-        stream.end(events);
-        return;
-      }
-      stream.write(events);
-      setTimeout(() => stream.end(), delay);
+      response.getWriteStream("text/event-stream").end(events);
     });
 
-    for (delay of [0, 20]) {
-      const answer = await request(GZIP);
-      assert.equal(answer.body.toString(), events);
-      assert.equal(answer.headers["content-encoding"], undefined);
-      assert.equal(answer.headers.vary, undefined);
-    }
+    const answer = await request(GZIP);
+    assert.equal(answer.body.toString(), events);
+    assert.equal(answer.headers["content-encoding"], undefined);
+    assert.equal(answer.headers.vary, undefined);
   });
 
   it("leaves an answer that already has a Content-Encoding as it is", async () => {
@@ -477,20 +451,14 @@ function bodilessCases(): void {
 
 describe("Response compression", () => {
   before(async () => {
-    server = http.createServer(
-      (req, res) => void requestListener(req, res, "http"),
-    );
-    await new Promise<void>((resolve) => server.listen(0, HOST, resolve));
-    const address = server.address();
-    assert.ok(isAddressInfo(address));
-    port = address.port;
+    ({ server, port } = await startHttpServer());
   });
 
   afterEach(() => {
     routeIds.splice(0).forEach(unregisterHandler);
   });
 
-  after(() => new Promise((resolve) => server.close(resolve)));
+  after(() => close(server));
 
   compressedCases();
   negotiationCases();

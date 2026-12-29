@@ -16,29 +16,20 @@ The module keeps routes in a tree of `RouteLevel`s, one tree per handler mode an
 From the repository root, with port 5010 free:
 
 ```sh
-node .agents/skills/formal-route-tree/check.mjs          # 200 scenarios
-node .agents/skills/formal-route-tree/check.mjs --full   # 2000 scenarios
+pnpm test                                                                            # 200 scenarios
+pnpm run build && FORMAL_RUNS=2000 npx ajs module test . -f dist/test/formal-route-tree.test.js   # 2000 scenarios
 ```
 
-`--runs <n>` and `--seed <n>` override the bounds and the seed. The check builds the module, then runs `src/test/formal-route-tree.test.ts` with `ajs module test`. It prints nothing when the property holds. It exits 1 and prints `BROKEN RouteTreeMatchesReference`, the seed, the smallest scenario fast-check shrank to and what each side answered; it exits 2 when it could not run. `pnpm test` runs the same file, so `pnpm run checks` covers it.
+`FORMAL_RUNS` and `FORMAL_SEED` override the bounds and the seed. `pnpm test` runs `src/test/formal-route-tree.test.ts` with `ajs module test`, so `pnpm run checks` and the CI test job cover it.
 
 | Bounds | Scenarios | Wall time |
 | --- | --- | --- |
 | `pnpm test` and the default | 200 | 0.1 s |
-| `--full` | 2000 | 1 s |
+| `FORMAL_RUNS=2000` | 2000 | 1 s |
 
-The seed is fixed (`20261117`), so a run repeats. Another seed explores other scenarios: `--seed 7 --full`.
+The seed is fixed (`20261117`), so a run repeats. Another seed explores other scenarios: `FORMAL_SEED=7 FORMAL_RUNS=2000`.
 
 Each scenario runs on a private copy of `src/route-table.ts` that the test loads again, because the shared table holds the CORS handlers of the module under test. fast-check is version 3: version 4 does not typecheck under this repository's `tsconfig` (`pure-rand`'s types need `nodenext`).
-
-## What the check holds to
-
-| Step | Holds when |
-| --- | --- |
-| `registerHandler` of every route | It does not throw |
-| A `handler` or `websocket` lookup, with the request path as `/a/b` or `/a/b/` | The handler and the parameters are the reference's, or both find nothing |
-| A `prefix`, `postfix` or `monitor` lookup under one or two methods | The list of handlers and their parameters is the reference's, in order |
-| `unregisterHandler` of a subset, then of every route | The lookups still agree and `hasHandlers` is false for a mode with no handler left |
 
 ## Findings
 

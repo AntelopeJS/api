@@ -1,10 +1,10 @@
 import assert from "node:assert";
-import { createServer, type Server } from "node:http";
+import type { Server } from "node:http";
 
 import { HTTPResult, IsHTTPResult } from "@antelopejs/interface-api";
 
-import { isAddressInfo } from "../port-binding";
-import { registerHandler, requestListener, unregisterHandler } from "../server";
+import { registerHandler, unregisterHandler } from "../server";
+import { close, startHttpServer } from "./http-fixture";
 
 function foreignResult(status: number, body: string): HTTPResult {
   const foreignPrototype = Object.defineProperties(
@@ -25,18 +25,12 @@ describe("HTTPResult from another interface-api copy", () => {
   let baseUrl: string;
 
   before(async () => {
-    server = createServer((req, res) => void requestListener(req, res, "http"));
-    await new Promise<void>((resolve) =>
-      server.listen(0, "127.0.0.1", resolve),
-    );
-    const address = server.address();
-    assert.ok(isAddressInfo(address));
-    baseUrl = `http://127.0.0.1:${address.port}`;
+    ({ server, baseUrl } = await startHttpServer());
   });
 
   after(async () => {
     unregisterHandler("foreign-result");
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await close(server);
   });
 
   it("answers with the status and body of a foreign result instead of a 200 JSON dump", async () => {
