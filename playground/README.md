@@ -53,7 +53,7 @@ The document and the client are in `playground/dist/openapi`.
 | -------------------------------- | --------- | ----------- |
 | `@antelopejs/interface-api`      | `~0.5.0`  | `0.5.0`     |
 | `@antelopejs/interface-api-util` | `~0.5.1`  | `0.5.1`     |
-| `@antelopejs/interface-core`     | `~0.5.1`  | `0.5.7`     |
+| `@antelopejs/interface-core`     | `~0.5.1`  | `0.5.8`     |
 
 <!-- antelopejs-docs-compat:end -->
 
