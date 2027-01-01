@@ -13,3 +13,17 @@ overrides:
   "semver@>=7.0.0 <7.8.6": "^7.8.6"
   # @hey-api/json-schema-ref-parser pins 4.2.0, which has open advisories.
   "js-yaml@>=4.0.0 <4.3.2": "^4.3.2"
+  # giget (via release-it-changelogen) pins ^6.2.1 and @antelopejs/core locked 8.2.1, which have open advisories.
+  "tar@<8.2.2": "^8.2.2"
+  # release-it pins 6.23.0, which has open advisories.
+  "undici@>=6.0.0 <6.29.1": "^6.29.1"
+  # mocha pins ^13.0.0, which has open advisories.
+  "glob@>=9.2.0 <15.0.14": "^15.0.14"
+  # mocha and eslint pin ^10, which has open advisories.
+  "minimatch@>=7.0.0 <11.0.8": "^11.0.8"
+  # get-uri (via release-it) pins ^5.0.2, which has open advisories.
+  "basic-ftp@<6.2.4": "^6.2.4"
+  # socks (via release-it) locked 10.1.0, which has open advisories.
+  "ip-address@<10.7.1": "^10.7.1"
+  # @nodeutils/defaults-deep (via release-it) locked 4.17.23, which has open advisories.
+  "lodash@<4.18.1": "^4.18.1"
