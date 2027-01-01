@@ -6,3 +6,6 @@ allowBuilds:
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - "@antelopejs/*"
+overrides:
+  # @hey-api/shared pins 7.0.6, which has open advisories.
+  "cross-spawn@<7.1.1": "^7.1.1"
