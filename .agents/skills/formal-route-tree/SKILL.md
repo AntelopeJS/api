@@ -29,7 +29,7 @@ pnpm run build && FORMAL_RUNS=2000 npx ajs module test . -f dist/test/formal-rou
 
 The seed is fixed (`20261117`), so a run repeats. Another seed explores other scenarios: `FORMAL_SEED=7 FORMAL_RUNS=2000`.
 
-Each scenario runs on a private copy of `src/route-table.ts` that the test loads again, because the shared table holds the CORS handlers of the module under test. fast-check is version 3: version 4 does not typecheck under this repository's `tsconfig` (`pure-rand`'s types need `nodenext`).
+Each scenario runs on a private copy of `src/route-table.ts` that the test loads again, because the shared table holds the CORS handlers of the module under test. The `pure-rand/types/*` path in `tsconfig.json` and the `pure-rand` devDependency exist for fast-check's types: `module: commonjs` does not read the package's `exports`. fast-check 5 is ESM only and needs another `module` setting.
 
 ## Findings
 

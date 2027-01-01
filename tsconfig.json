@@ -16,7 +16,10 @@
     "declaration": true,
     "noEmitOnError": true,
     "sourceMap": true,
-    "types": ["node", "mocha"]
+    "types": ["node", "mocha"],
+    "paths": {
+      "pure-rand/types/*": ["./node_modules/pure-rand/lib/types/*"]
+    }
   },
   "include": ["src/**/*.ts", "src/**/*.js"]
 }
