@@ -6,6 +6,7 @@ settings:
 
 overrides:
   cross-spawn@<7.1.1: ^7.1.1
+  semver@>=7.0.0 <7.8.6: ^7.8.6
 
 importers:
 
@@ -2317,7 +2318,7 @@ packages:
     peerDependencies:
       changelogen: ^0.5.5
       release-it: ^17.0.0
-      semver: ^7.5.4
+      semver: ^7.8.6
 
   release-it@19.2.4:
     resolution: {integrity: sha512-BwaJwQYUIIAKuDYvpqQTSoy0U7zIy6cHyEjih/aNaFICphGahia4cjDANuFXb7gVZ51hIK9W0io6fjNQWXqICg==}
@@ -2368,16 +2369,6 @@ packages:
 
   scule@1.3.0:
     resolution: {integrity: sha512-6FtHJEvt+pVMIB9IBY+IcCJ6Z5f1iQnytgyfKMhDKgmzYG+TeH/wx1y3l27rshSbLiSanrR9ffZDrEsmjlQF2g==}
-
-  semver@7.7.3:
-    resolution: {integrity: sha512-SdsKMrI9TdgjdweUSR9MweHA4EJ8YxHn8DFaDisvhVlUOe4BF1tLD7GAj0lIqWVl+dPb/rExr0Btby5loQm20Q==}
-    engines: {node: '>=10'}
-    hasBin: true
-
-  semver@7.8.4:
-    resolution: {integrity: sha512-rUCObTnP32Q08R2uuIrt7r9PlEonuTmtuXYcW6s5kjdlj3xbnwe+21yXptAUYcMAABLkYYTtnmzb3w3EDZfueA==}
-    engines: {node: '>=10'}
-    hasBin: true
 
   semver@7.8.6:
     resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
@@ -2827,7 +2818,7 @@ snapshots:
       ansi-colors: 4.1.3
       cross-spawn: 7.1.2
       open: 11.0.0
-      semver: 7.8.4
+      semver: 7.8.6
     transitivePeerDependencies:
       - magicast
 
@@ -4680,7 +4671,7 @@ snapshots:
       ora: 9.0.0
       os-name: 6.1.0
       proxy-agent: 6.5.0
-      semver: 7.7.3
+      semver: 7.8.6
       tinyglobby: 0.2.15
       undici: 6.23.0
       url-join: 5.0.0
@@ -4722,10 +4713,6 @@ snapshots:
   safer-buffer@2.1.2: {}
 
   scule@1.3.0: {}
-
-  semver@7.7.3: {}
-
-  semver@7.8.4: {}
 
   semver@7.8.6: {}
 

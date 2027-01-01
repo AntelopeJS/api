@@ -9,3 +9,5 @@ minimumReleaseAgeExclude:
 overrides:
   # @hey-api/shared pins 7.0.6, which has open advisories.
   "cross-spawn@<7.1.1": "^7.1.1"
+  # release-it and @hey-api/shared pin 7.7.3 and 7.8.4, which have an open advisory.
+  "semver@>=7.0.0 <7.8.6": "^7.8.6"
